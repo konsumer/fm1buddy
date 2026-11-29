@@ -183,13 +183,121 @@ lv_obj_t* ui::button(lv_obj_t* parent, const char* text, lv_event_cb_t cb, void*
   return b;
 }
 
+// the onscreen keyboard, laid out like a phone's: letters (shift for one capital, twice quickly for all of them),
+// ?123 for numbers and the common symbols, =\< for the rest. Every printable ASCII character is on it (Wi-Fi
+// passwords can have any)
+// key widths (a row is 20 wide) and kinds: a function key (shift, ?123, ...: quieter), the key with shift on, a gap
+#define KB_C(x) (lv_buttonmatrix_ctrl_t)(x)
+#define KB_FN_BITS (LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG | LV_BUTTONMATRIX_CTRL_CHECKED)
+#define KB_FN(w) KB_C(KB_FN_BITS | (w))
+#define KB_ON(w) KB_C(LV_BUTTONMATRIX_CTRL_NO_REPEAT | LV_BUTTONMATRIX_CTRL_CLICK_TRIG | (w))
+#define KB_BS KB_C(LV_BUTTONMATRIX_CTRL_CHECKED | 3)
+#define KB_GAP KB_C(LV_BUTTONMATRIX_CTRL_HIDDEN | 1)
+#define KB_K KB_C(LV_BUTTONMATRIX_CTRL_POPOVER | 2)
+#define KB_ROW4 KB_FN(3), KB_K, KB_FN(2), KB_C(6), KB_FN(2), KB_K, KB_FN(3)
+
+static const char* const KB_LOWER[] = {
+    "q", "w", "e", "r", "t", "y", "u", "i", "o", "p", "\n",
+    " ", "a", "s", "d", "f", "g", "h", "j", "k", "l", " ", "\n",
+    LV_SYMBOL_UP, "z", "x", "c", "v", "b", "n", "m", LV_SYMBOL_BACKSPACE, "\n",
+    "?123", ",", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, ".", LV_SYMBOL_OK, ""};
+static const char* const KB_UPPER[] = {
+    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
+    " ", "A", "S", "D", "F", "G", "H", "J", "K", "L", " ", "\n",
+    LV_SYMBOL_UP, "Z", "X", "C", "V", "B", "N", "M", LV_SYMBOL_BACKSPACE, "\n",
+    "?123", ",", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, ".", LV_SYMBOL_OK, ""};
+static const char* const KB_CAPS[] = {
+    "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "\n",
+    " ", "A", "S", "D", "F", "G", "H", "J", "K", "L", " ", "\n",
+    LV_SYMBOL_UPLOAD, "Z", "X", "C", "V", "B", "N", "M", LV_SYMBOL_BACKSPACE, "\n",
+    "?123", ",", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, ".", LV_SYMBOL_OK, ""};
+static const lv_buttonmatrix_ctrl_t KB_LOWER_CTRL[] = {
+    KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K,
+    KB_GAP, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_GAP,
+    KB_FN(3), KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_BS,
+    KB_ROW4};
+// shift on: the shift key lit like a letter
+static const lv_buttonmatrix_ctrl_t KB_UPPER_CTRL[] = {
+    KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K,
+    KB_GAP, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_GAP,
+    KB_ON(3), KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_BS,
+    KB_ROW4};
+static const char* const KB_SYM[] = {
+    "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "\n",
+    "@", "#", "$", "_", "&", "-", "+", "(", ")", "/", "\n",
+    "=\\<", "*", "\"", "'", ":", ";", "!", "?", LV_SYMBOL_BACKSPACE, "\n",
+    "ABC", ",", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, ".", LV_SYMBOL_OK, ""};
+static const char* const KB_SYM2[] = {
+    "~", "`", "|", "^", "%", "=", "{", "}", "[", "]", "\n",
+    "\\", "<", ">", "@", "#", "$", "&", "*", "+", "-", "\n",
+    "?123", "_", "\"", "'", ":", ";", "!", "?", LV_SYMBOL_BACKSPACE, "\n",
+    "ABC", ",", LV_SYMBOL_LEFT, " ", LV_SYMBOL_RIGHT, ".", LV_SYMBOL_OK, ""};
+static const lv_buttonmatrix_ctrl_t KB_SYM_CTRL[] = {
+    KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K,
+    KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K,
+    KB_FN(3), KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_K, KB_BS,
+    KB_ROW4};
+
+#define KB_MODE_CAPS LV_KEYBOARD_MODE_USER_1
+#define KB_MODE_SYM2 LV_KEYBOARD_MODE_USER_2
+
+static void typed(lv_event_t* e) {
+  static uint32_t shiftAt;  // when shift went on: tapped again soon after, it stays on
+  lv_obj_t* kb = (lv_obj_t*)lv_event_get_current_target(e);
+  uint32_t id = lv_buttonmatrix_get_selected_button(kb);
+  if (id == LV_BUTTONMATRIX_BUTTON_NONE) {
+    return;
+  }
+  const char* txt = lv_buttonmatrix_get_button_text(kb, id);
+  lv_obj_t* ta = lv_keyboard_get_textarea(kb);
+  lv_keyboard_mode_t mode = lv_keyboard_get_mode(kb);
+  if (!txt || !ta) {
+    return;
+  }
+  if (!strcmp(txt, LV_SYMBOL_UP) || !strcmp(txt, LV_SYMBOL_UPLOAD)) {
+    if (mode == LV_KEYBOARD_MODE_TEXT_LOWER) {
+      shiftAt = lv_tick_get();
+      lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_UPPER);
+    } else if (mode == LV_KEYBOARD_MODE_TEXT_UPPER && lv_tick_elaps(shiftAt) < 400) {
+      lv_keyboard_set_mode(kb, KB_MODE_CAPS);
+    } else {
+      lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+    }
+  } else if (!strcmp(txt, "?123")) {
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_SPECIAL);
+  } else if (!strcmp(txt, "=\\<")) {
+    lv_keyboard_set_mode(kb, KB_MODE_SYM2);
+  } else if (!strcmp(txt, "ABC")) {
+    lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+  } else if (!strcmp(txt, LV_SYMBOL_OK)) {
+    lv_obj_send_event(kb, LV_EVENT_READY, 0);
+  } else if (!strcmp(txt, LV_SYMBOL_LEFT)) {
+    lv_textarea_cursor_left(ta);
+  } else if (!strcmp(txt, LV_SYMBOL_RIGHT)) {
+    lv_textarea_cursor_right(ta);
+  } else if (!strcmp(txt, LV_SYMBOL_BACKSPACE)) {
+    lv_textarea_delete_char(ta);
+  } else {
+    lv_textarea_add_text(ta, txt);
+    if (mode == LV_KEYBOARD_MODE_TEXT_UPPER) {  // one capital
+      lv_keyboard_set_mode(kb, LV_KEYBOARD_MODE_TEXT_LOWER);
+    }
+  }
+}
+
 lv_obj_t* ui::keyboard(lv_obj_t* page, lv_obj_t* ta, lv_event_cb_t done) {
   lv_obj_t* kb = lv_keyboard_create(page);
+  lv_obj_remove_event_cb(kb, lv_keyboard_def_event_cb);
+  lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_TEXT_LOWER, KB_LOWER, KB_LOWER_CTRL);
+  lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_TEXT_UPPER, KB_UPPER, KB_UPPER_CTRL);
+  lv_keyboard_set_map(kb, KB_MODE_CAPS, KB_CAPS, KB_UPPER_CTRL);
+  lv_keyboard_set_map(kb, LV_KEYBOARD_MODE_SPECIAL, KB_SYM, KB_SYM_CTRL);
+  lv_keyboard_set_map(kb, KB_MODE_SYM2, KB_SYM2, KB_SYM_CTRL);
+  lv_obj_add_event_cb(kb, typed, LV_EVENT_VALUE_CHANGED, 0);
   lv_obj_set_size(kb, LV_PCT(100), LV_PCT(100));
   lv_obj_set_flex_grow(kb, 1);
   lv_keyboard_set_textarea(kb, ta);
   lv_obj_add_event_cb(kb, done, LV_EVENT_READY, 0);
-  lv_obj_add_event_cb(kb, done, LV_EVENT_CANCEL, 0);
   return kb;
 }
 

@@ -305,10 +305,8 @@ static void showJoin() {
   }
 }
 
-static void keys(lv_event_t* e) {
-  if (lv_event_get_code(e) == LV_EVENT_CANCEL) {
-    go(wifiPage);
-  } else if (!jobs::join(ssid.c_str(), lv_textarea_get_text(ta))) {
+static void keys(lv_event_t*) {
+  if (!jobs::join(ssid.c_str(), lv_textarea_get_text(ta))) {
     toast("Busy: try again in a moment.", true);
   }
 }

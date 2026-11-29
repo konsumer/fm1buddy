@@ -556,13 +556,11 @@ static void pickSort(lv_event_t* e) {
 // a word to look for, on the onscreen keyboard: OK looks for it, x stops looking
 static lv_obj_t* searchTa;
 
-static void searched(lv_event_t* e) {
-  if (lv_event_get_code(e) == LV_EVENT_READY) {
-    std::string w = lv_textarea_get_text(searchTa);
-    size_t a = w.find_first_not_of(' '), b = w.find_last_not_of(' ');
-    searchWord = a == std::string::npos ? "" : w.substr(a, b - a + 1);
-    fresh = true;
-  }
+static void searched(lv_event_t*) {
+  std::string w = lv_textarea_get_text(searchTa);
+  size_t a = w.find_first_not_of(' '), b = w.find_last_not_of(' ');
+  searchWord = a == std::string::npos ? "" : w.substr(a, b - a + 1);
+  fresh = true;
   go(firmwarePage);
 }
 

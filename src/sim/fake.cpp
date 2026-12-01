@@ -23,6 +23,7 @@
 
 #define FM1 0  // the slots they're in
 #define KEYS 1
+#define OTHER (MIDI_USB - 1)  // --other: another FM-1 or SMK-37, on hub port D, that only says who it is
 
 // ------------------------------------------------------------------------------------------ the FM-1 ---
 // It checks every answer like the real one should (the checksum, the address), keeps what it was sent as its
@@ -116,19 +117,25 @@ static void sendSysex(int slot, const uint8_t* b, uint32_t n) {
   midi::in(slot, p);
 }
 
-static void framed(const uint8_t* body, uint32_t n) {
+static void framed(const uint8_t* body, uint32_t n, int slot = FM1) {
   uint8_t w[64];
   uint32_t k = 0;
   w[k++] = 0xF0;
   k += pack7(body, n, w + k);
   w[k++] = 0xF7;
-  sendSysex(FM1, w, k);
+  sendSysex(slot, w, k);
 }
 
-static void identity() {
+static void identity(int slot = FM1, const std::string& ident = f.ident) {
   uint8_t d[34] = {0x00, 0x59, 0x11};
-  strncpy((char*)d + 6, f.ident.c_str(), 27);
-  framed(d, sizeof d);
+  strncpy((char*)d + 6, ident.c_str(), 27);
+  framed(d, sizeof d, slot);
+}
+
+static std::string other;  // what the other one says it is ("": none)
+
+void fake::otherMode(const char* ident) {
+  other = ident;
 }
 
 static void ask() {
@@ -868,6 +875,16 @@ uint32_t hal::midiOut(int d, const uint8_t* p, uint32_t n) {
   if (d >= 0 && d < 8) {
     sent[d] += n * 4;
   }
+  if (d == OTHER && !other.empty()) {  // the other one: who it is, to any SysEx (and it says what it got)
+    for (uint32_t i = 0; i < n; i++) {
+      uint8_t cin = p[i * 4] & 0x0F;
+      if (cin >= 0x5 && cin <= 0x7) {
+        hal::log("fake other (%s): got a SysEx", other.c_str());
+        identity(OTHER, other);
+      }
+    }
+    return n;
+  }
   if (d != FM1) {
     return n;  // the keyboard ignores it all
   }
@@ -1044,7 +1061,10 @@ static void run(bool fm1, int keys) {
     f.next = decltype(f.state)::RUN;
     f.mountAt = hal::millis() + 500;
   }
-  for (int k = 0; k < keys && KEYS + k < MIDI_USB; k++) {  // on hub ports B, C...: the same keyboard twice is "nanoKEY2 B" and "C"
+  if (!other.empty()) {
+    midi::mount(OTHER, 0x1209, 0x0001, other.substr(0, other.rfind('_')).c_str(), "D");
+  }
+  for (int k = 0; k < keys && KEYS + k < OTHER; k++) {  // on hub ports B, C...: the same keyboard twice is "nanoKEY2 B" and "C"
     char port[2] = {(char)('B' + k), 0};
     midi::mount(KEYS + k, 0x0944, 0x0115, "nanoKEY2", port);
   }

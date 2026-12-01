@@ -489,7 +489,7 @@ static void installJob(void*) {
   total = pkg.flash(at, n) ? n : pkg.size;
   step = ASKING;
   hal::bleHold(true);  // the radio stays out of it
-  const char* e = fm1::install(pkg, installProgress, rec);
+  const char* e = fm1::install(pkg, installProgress, rec, device);
   hal::bleHold(false);
   if (rec) {
     fclose(rec);
@@ -544,11 +544,12 @@ bool jobs::updateFirmware(const Firmware& newer, const std::string& old) {
   return start(FW_UPDATE, fwUpdateJob);
 }
 
-bool jobs::install(const Firmware& f) {
+bool jobs::install(const Firmware& f, int d) {
   if (running) {
     return false;
   }
   target = f;
+  device = d;
   return start(INSTALL, installJob);
 }
 

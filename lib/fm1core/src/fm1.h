@@ -71,8 +71,11 @@ typedef void (*Fm1Progress)(Fm1Step step, uint32_t bytes, uint32_t addr);
 namespace fm1 {
 // a full install: running firmware -> loader -> new firmware; or, with the FM-1 already in update mode (the loader),
 // the rest of one. Blocks (a job's thread). Returns an error, or 0. With rec, everything that went between the FM-1
-// and us is written to it (each request, anything odd), to see what happened when one goes wrong
-const char* install(const Pkg& pkg, Fm1Progress cb, FILE* rec = 0);
+// and us is written to it (each request, anything odd), to see what happened when one goes wrong. on: the device (its
+// hub port, kept while it restarts: never another FM-1 on the hub), or -1: the first that answers
+const char* install(const Pkg& pkg, Fm1Progress cb, FILE* rec = 0, int on = -1);
+// device d can take a package for product ("FM-1_974", "SMK-37 Elite_016"): the same hardware, or its update loader
+bool takes(int d, const char* product);
 // call often (not while installing): asks each device that may be an FM-1 who it is, once it has settled
 void watch();
 // what device d said it is (an FM-1, or its loader), or 0

@@ -618,10 +618,21 @@ bool fm1::candidate(int d) {
   return midi::dev(d, v) && candidateDev(v);
 }
 
+// the install's device, by where it is (its hub port stays the same while it restarts into the update loader and
+// back, its slot and name may not): any device when there's none
+static struct {
+  bool on, usb;
+  char port[8];
+} where;
+
+static bool there(int d, const midi::Dev& v) {
+  return !where.on || ((d < MIDI_USB) == where.usb && !strcmp(v.port, where.port));
+}
+
 static int find(bool ota, Fm1Id& id) {
   midi::Dev v;
   for (int d = 0; d < MIDI_DEVS; d++) {
-    if (midi::dev(d, v) && candidateDev(v) && handshake(d, id) && id.ota() == ota) {
+    if (midi::dev(d, v) && candidateDev(v) && there(d, v) && handshake(d, id) && id.ota() == ota) {
       return d;
     }
   }
@@ -698,6 +709,17 @@ void fm1::watch() {
 const Fm1Id* fm1::known(int d) {
   midi::Dev v;
   return d >= 0 && d < MIDI_DEVS && midi::dev(d, v) && ids[d].ok && ids[d].serial == v.serial ? &ids[d].id : 0;
+}
+
+bool fm1::takes(int d, const char* product) {
+  const Fm1Id* id = known(d);
+  if (!id || !*product) {
+    return false;
+  }
+  std::string model(product, strcspn(product, "_"));
+  // an update loader's name can be another firmware's: one saying SMK-37 is one, so only the SMK-37's go on it; one
+  // saying FM-1 may be an SMK-37 with an FM-1 firmware's loader
+  return id->ota() ? !isSmk(id->model) || isSmk(product) : sameHardware(model.c_str(), id->model);
 }
 
 int fm1::current() {
@@ -974,7 +996,16 @@ static const char* steps(const Pkg& pkg, Fm1Progress cb) {
 }
 
 // the update stays between the FM-1 and us: nothing goes through while it runs
-const char* fm1::install(const Pkg& pkg, Fm1Progress cb, FILE* r) {
+const char* fm1::install(const Pkg& pkg, Fm1Progress cb, FILE* r, int on) {
+  midi::Dev v;
+  where = {};
+  if (on >= 0) {
+    if (!midi::dev(on, v)) {
+      return "That device went: install again.";
+    }
+    where.on = true, where.usb = on < MIDI_USB;
+    snprintf(where.port, sizeof where.port, "%s", v.port);
+  }
   busy = true;
   midi::thru = false;
   imageSize = pkg.size;
@@ -982,7 +1013,11 @@ const char* fm1::install(const Pkg& pkg, Fm1Progress cb, FILE* r) {
   snprintf(imagePath, sizeof imagePath, "%s", pkg.path);
   rec = r;
   recStart = hal::millis();
-  note("looking for the FM-1");
+  if (where.on) {
+    note("looking for the FM-1 at %s%s", where.usb ? "USB" : "Bluetooth", *where.port ? (std::string(" port ") + where.port).c_str() : "");
+  } else {
+    note("looking for the FM-1");
+  }
   const char* e = steps(pkg, cb);
   note("%s", e ? e : "done");
   rec = 0;

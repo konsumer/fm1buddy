@@ -47,6 +47,7 @@ static std::vector<Folder> folders;
 #define ROW_FOLDER 0x80000000u
 static lv_obj_t *list, *status, *refresh, *spin;
 static lv_obj_t *actions, *progress, *progressText;
+static lv_obj_t* whichMenu;   // which device to install on (more than one can take it), or 0
 static std::string shownFm1;  // the FM-1 the Install button was made for
 static std::string listFm1;   // ... and the one the list was made for
 // where each list (the SD card's, the Hub's) was scrolled to, to come back to it; fresh: a new list (another
@@ -89,10 +90,17 @@ static std::string kb(uint32_t size) {
 }
 
 // ------------------------------------------------------------------------------------------- the list ---
-// "FM-1_015", "ota-FM-1_900", or ""
+// the FM-1s and SMK-37s on the hub, and who each said it is ("2 FM-1_015 B, 3 ota-FM-1_900 C", "" for none): when
+// it changes, the list and the Install button are made again
 static std::string fm1Now() {
-  const Fm1Id* id = fm1::known(fm1::current());
-  return id ? id->text : "";
+  std::string s;
+  midi::Dev v;
+  for (int d = 0; d < MIDI_DEVS; d++) {
+    if (const Fm1Id* id = fm1::known(d)) {
+      s += std::to_string(d) + " " + id->text + " " + (midi::dev(d, v) ? v.port : "") + ",";
+    }
+  }
+  return s;
 }
 
 // what a package (or a device: "ota-SMK-37 Elite_900") is for; -1: not a package
@@ -109,14 +117,25 @@ static int machineOf(const std::string& product) {
   // Starrykey 37 Play takes the Pro's)
 }
 
-// the Hub's list: the machine picked, or the one on the hub (the FM-1 without one)
-static int hubShows() {
-  if (hubMachine >= 0) {
-    return hubMachine;
+// the machines on the hub, a bit each (an FM-1 and an SMK-37 together: both)
+static uint32_t onHub() {
+  uint32_t m = 0;
+  for (int d = 0; d < MIDI_DEVS; d++) {
+    if (const Fm1Id* id = fm1::known(d)) {
+      int k = machineOf(id->text);
+      m |= k < 0 ? 0 : 1u << k;
+    }
   }
-  const Fm1Id* id = fm1::known(fm1::current());
-  int m = id ? machineOf(id->text) : -1;
-  return m < 0 ? FM1 : m;
+  return m;
+}
+
+// the Hub's list: the machine picked, or the ones on the hub (the FM-1 without one), a bit each
+static uint32_t hubShows() {
+  if (hubMachine >= 0) {
+    return 1u << hubMachine;
+  }
+  uint32_t m = onHub();
+  return m ? m : 1u << FM1;
 }
 
 static const FwList& srcList() {
@@ -124,7 +143,8 @@ static const FwList& srcList() {
 }
 
 static bool forDevice(const FwItem& f) {
-  return machineOf(catalog::hub.str(f.product)) == hubShows();
+  int m = machineOf(catalog::hub.str(f.product));
+  return m >= 0 && hubShows() & 1u << m;
 }
 
 // s has w in it, any case
@@ -154,7 +174,8 @@ static std::vector<uint32_t> shown() {
       kind = 1u << k;
     }
   }
-  int machine = source == HUB ? hubShows() : sdMachine;
+  uint32_t machines = source == HUB ? hubShows() : sdMachine < 0 ? ~0u
+                                                                 : 1u << sdMachine;
   bool search = !searchWord.empty();
   for (size_t i = 0; i < l.size(); i++) {
     const FwItem& f = l[i];
@@ -163,7 +184,8 @@ static std::vector<uint32_t> shown() {
       continue;  // (not in the folder shown)
     }
     there = true;
-    if (machine >= 0 && machineOf(l.str(f.product)) != machine) {
+    int m = machineOf(l.str(f.product));
+    if (machines != ~0u && (m < 0 || !(machines & 1u << m))) {
       continue;
     }
     if (search) {
@@ -510,10 +532,12 @@ static void pickKind(lv_event_t* e) {
   fromTop();
 }
 
+static bool hubBoth;  // the Hub's machine menu starts with "On hub" (more than one machine is on it)
+
 static void pickMachine(lv_event_t* e) {
   int i = lv_dropdown_get_selected((lv_obj_t*)lv_event_get_target(e));
   if (source == HUB) {
-    hubMachine = i;
+    hubMachine = hubBoth ? i - 1 : i;
     fresh = true;
     go(firmwarePage);  // (its kinds and count are the machine's)
   } else {
@@ -532,13 +556,18 @@ static void menuStyle(lv_obj_t* dd) {
 }
 
 static lv_obj_t* machineMenu(lv_obj_t* row) {
-  std::string o = source == SD ? "All" : "";
+  uint32_t m = onHub();
+  hubBoth = m & (m - 1);
+  std::string o = source == SD ? "All" : hubBoth ? "On hub"
+                                                 : "";
   for (int i = 0; i < MACHINES; i++) {
     o += (o.empty() ? "" : "\n") + std::string(MACHINE_NAMES[i]);
   }
   lv_obj_t* dd = lv_dropdown_create(row);
   lv_dropdown_set_options(dd, o.c_str());
-  lv_dropdown_set_selected(dd, source == SD ? sdMachine + 1 : hubShows());
+  int shows = __builtin_ctz(hubShows());
+  lv_dropdown_set_selected(dd, source == SD ? sdMachine + 1 : hubBoth ? hubMachine + 1
+                                                                      : shows);
   lv_obj_set_height(dd, 30);
   lv_obj_set_flex_grow(dd, 1);
   menuStyle(dd);
@@ -729,6 +758,9 @@ static void showProgress() {
   }
   lv_obj_add_flag(busy ? actions : progress, LV_OBJ_FLAG_HIDDEN);
   lv_obj_remove_flag(busy ? progress : actions, LV_OBJ_FLAG_HIDDEN);
+  if (whichMenu) {
+    busy ? lv_obj_add_flag(whichMenu, LV_OBJ_FLAG_HIDDEN) : lv_obj_remove_flag(whichMenu, LV_OBJ_FLAG_HIDDEN);
+  }
   if (busy) {
     uint32_t t = jobs::total, d = jobs::done;
     lv_bar_set_value(lv_obj_get_child(progress, 0), t ? (int32_t)((uint64_t)d * 100 / t) : 0, LV_ANIM_OFF);
@@ -834,6 +866,24 @@ static void update(lv_event_t*) {
   showProgress();
 }
 
+// the devices on the hub that can take sel (each FM-1 or SMK-37 it's for), and the one picked when there's more than
+// one (-1: none yet; its mount's serial, so another device in its slot isn't taken for it)
+static std::vector<int> takers;
+static int picked = -1;
+static uint32_t pickedSerial;
+
+static int installOn() {
+  return takers.size() == 1 ? takers[0] : picked;
+}
+
+static void pickDevice(lv_event_t* e) {
+  int i = lv_dropdown_get_selected((lv_obj_t*)lv_event_get_target(e));
+  midi::Dev v;
+  picked = i > 0 && i <= (int)takers.size() && midi::dev(takers[i - 1], v) ? takers[i - 1] : -1;
+  pickedSerial = picked < 0 ? 0 : v.serial;
+  go(detailPage);  // (the Install button: now it can)
+}
+
 static void install(lv_event_t* e) {
   lv_obj_t* l = lv_obj_get_child((lv_obj_t*)lv_event_get_target(e), 0);
   const char* sure = hasBackup() ? "Sure? Tap again" : "No backup. Sure?";
@@ -841,7 +891,7 @@ static void install(lv_event_t* e) {
     lv_label_set_text(l, sure);
     return;
   }
-  if (!jobs::install(sel)) {
+  if (installOn() < 0 || !jobs::install(sel, installOn())) {
     toast("Busy: try again in a moment.", true);
   }
   showProgress();
@@ -902,14 +952,32 @@ static void detailPage(lv_obj_t* page) {
   lv_label_set_long_mode(f, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(f, LV_PCT(100));
 
+  // installing: on an FM-1 (or SMK-37) that answered, if the package is for its model; with more than one it can go
+  // on, the one picked
+  shownFm1 = fm1Now();
+  takers.clear();
+  for (int d = 0; d < MIDI_DEVS; d++) {
+    if (fm1::takes(d, sel.product.c_str())) {
+      takers.push_back(d);
+    }
+  }
+  midi::Dev pv;
+  if (picked >= 0 && (std::find(takers.begin(), takers.end(), picked) == takers.end() || !midi::dev(picked, pv) ||
+                      pv.serial != pickedSerial)) {
+    picked = -1;
+  }
   // nothing to go back to: a backup first (from stock, it's the only copy of M-VAVE's firmware and the FM-1's
   // settings, projects and samples)
-  const Fm1Id* now = fm1::known(fm1::current());
-  if (now && !now->ota() && !isSmk(now->model) && hal::sd() && !hasBackup()) {  // (backups: the FM-1 only, so far)
+  bool onFm1 = false;
+  for (int d : takers) {
+    const Fm1Id* x = fm1::known(d);
+    onFm1 |= !x->ota() && !isSmk(x->model) && (takers.size() == 1 || picked < 0 || d == picked);
+  }
+  if (onFm1 && hal::sd() && !hasBackup()) {  // (backups: the FM-1 only, so far)
     lv_obj_t* br = box(body, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(br, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(br, 6, 0);
-    lv_obj_t* bl = label(br, devText(LV_SYMBOL_WARNING " No backup of the FM-1 on the SD card yet: one lets you go back.").c_str(),
+    lv_obj_t* bl = label(br, LV_SYMBOL_WARNING " No backup of the FM-1 on the SD card yet: one lets you go back.",
                          &lv_font_montserrat_12, t.knob[1]);
     lv_label_set_long_mode(bl, LV_LABEL_LONG_WRAP);
     lv_obj_set_flex_grow(bl, 1);
@@ -962,17 +1030,38 @@ static void detailPage(lv_obj_t* page) {
       }
     }
   }
-  // installing: on the FM-1 that answered, if the package is for its model
-  shownFm1 = fm1Now();
-  const Fm1Id* id = fm1::known(fm1::current());
-  std::string model = sel.product.substr(0, sel.product.find('_'));
   bool smk = isSmk(sel.product.c_str());
-  const char* why = !id                                                     ? (smk ? "Install: no SMK" : "Install: no FM-1")
-                    : sel.product.empty()                                   ? "Not a firmware package"
-                    : !id->ota() && !sameHardware(model.c_str(), id->model) ? "Not for this device"
-                    // (an update loader's name can be another firmware's: one saying SMK-37 is one, so only the
-                    // SMK-37's go on it; one saying FM-1 may be an SMK-37 with an FM-1 firmware's loader)
-                    : id->ota() && isSmk(id->model) && !smk    ? "Not for this device"
+  const char* which = smk ? "Which SMK?" : "Which FM-1?";
+  whichMenu = 0;
+  if (takers.size() > 1) {
+    std::string o = which;
+    int at = 0;
+    for (size_t i = 0; i < takers.size(); i++) {
+      midi::Dev v;
+      const Fm1Id* id = fm1::known(takers[i]);
+      midi::dev(takers[i], v);
+      std::string n = v.base;
+      if (*v.port) {
+        n += std::string(" (port ") + v.port + ")";
+      }
+      n += std::string(": ") + (id ? id->text : "?");
+      o += "\n" + n;
+      at = takers[i] == picked ? i + 1 : at;
+    }
+    lv_obj_t* dd = whichMenu = lv_dropdown_create(page);
+    lv_dropdown_set_options(dd, o.c_str());
+    lv_dropdown_set_selected(dd, at);
+    lv_obj_set_width(dd, LV_PCT(100));
+    menuStyle(dd);
+    lv_obj_add_event_cb(dd, pickDevice, LV_EVENT_VALUE_CHANGED, 0);
+    lv_obj_move_to_index(dd, lv_obj_get_index(actions));  // (above the buttons)
+  }
+  int on = installOn();
+  const Fm1Id* id = on >= 0 ? fm1::known(on) : 0;
+  const char* why = sel.product.empty()                        ? "Not a firmware package"
+                    : !fm1::known(fm1::current())              ? (smk ? "Install: no SMK" : "Install: no FM-1")
+                    : takers.empty()                           ? "Not for this device"
+                    : !id                                      ? "Pick one"
                     : source == HUB && !sel.onSd && !hal::sd() ? "Install: no SD card"
                                                                : 0;
   lv_obj_t* inst = button(actions, why ? why : id->ota() ? "Finish install"

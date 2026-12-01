@@ -1,11 +1,11 @@
 // The app on the desktop: an SDL window twice the screen's size, the mouse for touch.
 //
-//   program [--headless] [--zoom N] [--theme NAME] [--fm1] [--fomajam] [--sloop] [--kitten] [--smk] [--lostcal] [--bigscreen] [--faults] [--keys [N]] [--clock] [--install FILE]
+//   program [--headless] [--zoom N] [--theme NAME] [--fm1] [--fomajam] [--sloop] [--kitten] [--smk] [--lostcal] [--bigscreen] [--faults] [--keys [N]] [--other ID] [--clock] [--install FILE]
 //           [--backup] [--recover FILE] [--lowmem]
 //           [--script "tap 24 70; wait 300; shot a.bmp; quit"]
 //
 // --fm1 puts a pretend FM-1 on the hub (it goes through a whole install), --fomajam makes it one running fomajam (it
-// shares its song), --sloop one running SLOOP 2.8 (backups, projects, songs, sample slots), --kitten Kitten Synths (SLOOP under another name), --smk makes it an SMK-37 Elite, --lostcal an SMK-37 whose calibration sector is blank (it looks like an FM-1), --bigscreen one whose firmware sends its screen (Manager > Big Screen), --faults makes it and its USB misbehave, --keys adds a keyboard that plays now and then (--keys 2: two of the same, on hub ports B and C) (--clock:
+// shares its song), --sloop one running SLOOP 2.8 (backups, projects, songs, sample slots), --kitten Kitten Synths (SLOOP under another name), --smk makes it an SMK-37 Elite, --lostcal an SMK-37 whose calibration sector is blank (it looks like an FM-1), --bigscreen one whose firmware sends its screen (Manager > Big Screen), --faults makes it and its USB misbehave, --other ID another FM-1 or SMK-37 on hub port D that only says it's ID ("FM-1_974"), --keys adds a keyboard that plays now and then (--keys 2: two of the same, on hub ports B and C) (--clock:
 // and sends MIDI clock at 100 BPM).
 // --install FILE installs /fm1/FILE on the pretend FM-1, again (as a person would) if it doesn't finish, up to 3
 // times, then quits: 0 if it's installed, 1 if not.
@@ -39,6 +39,7 @@
 #include "hal.h"
 #include "jobs.h"
 #include "memory.h"
+#include "midi.h"
 #include "settings.h"
 #include "themes.h"
 #include "ui.h"
@@ -179,6 +180,8 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[i], "--felucca")) {
       fm1 = true;
       fake::feluccaMode(true);
+    } else if (!strcmp(argv[i], "--other") && i + 1 < argc) {
+      fake::otherMode(argv[++i]);
     } else if (!strcmp(argv[i], "--clock")) {
       keys = keys ? keys : 1;
       fake::keysClock(true);
@@ -355,7 +358,12 @@ int main(int argc, char** argv) {
       f.onSd = true;
       tries++;
       hal::log("sim: install, try %d", tries);
-      ended = !jobs::install(f);
+      int on = -1;  // the fake FM-1 (hub port A): never --other's
+      for (int d = 0; d < MIDI_USB; d++) {
+        midi::Dev v;
+        on = on < 0 && midi::dev(d, v) && !strcmp(v.port, "A") ? d : on;
+      }
+      ended = !jobs::install(f, on);
     }
     lv_timer_handler();
     if (win && dirty) {

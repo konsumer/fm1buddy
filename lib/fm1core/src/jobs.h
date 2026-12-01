@@ -99,7 +99,7 @@ extern std::string error;
 extern std::vector<hal::Ap> aps;  // SCAN
 extern FwList hub;                // HUB: the new list
 extern std::string hubUpdated;
-extern int device;             // PROBE, SEND, VOICE, KEEP, RESTORE: the device
+extern int device;             // INSTALL, PROBE, SEND, VOICE, KEEP, RESTORE: the device
 extern sounds::Speaks speaks;  // PROBE
 extern std::string saved;      // VOICE: the file it went into; KEEP: the setup; EXPORT: what it did; BACKUP, RECOVER: its
                                // backup's file; SLOOP_BACKUP: the backup; SLOOP_RESTORE: the backup made first; SLOOP_SONG: the
@@ -112,7 +112,7 @@ bool bluetoothPaused();
 bool download(const Firmware& f);
 bool scan();
 bool join(const char* ssid, const char* pass);
-bool install(const Firmware& f);
+bool install(const Firmware& f, int d = -1);  // on device d (-1: the first FM-1 that answers)
 // newer, from the Hub, into /fm1 in place of the file old (a .part until it's checked: old stays if it fails)
 bool updateFirmware(const Firmware& newer, const std::string& old);
 bool probe(int d);

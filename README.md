@@ -6,6 +6,7 @@ All without a computer/phone/etc:
 
 - Switch the M-VAVE FM-1's firmware, on the fly (from the SD card, or over Wi-Fi from [mutant.cloud](https://mutant.cloud/))
 - Switch the M-VAVE SMK-37's firmware too (Pro, Elite, MKE-P37: the FM-1's chip in a keyboard), from the SD card or over Wi-Fi from [mutant.cloud](https://mutant.cloud/?device=smk37), and back to M-VAVE's stock firmware
+- Several FM-1s and SMK-37s on one hub: the firmware list shows what's for each, and with more than one that can take a firmware you pick which (by hub port and the firmware it runs)
 - Play it from cheap USB-only (up to 4, on a hub) and Bluetooth MIDI devices, even if FM-1 firmware only supports USB MIDI
 - touchscreen
 - nice themed menus

@@ -581,6 +581,7 @@ static void hostTask(void*) {
       restart = 2;
     }
     board::audioPoll();
+    board::streamPoll();
     midi::service();
     ledLoop();
   }

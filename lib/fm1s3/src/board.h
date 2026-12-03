@@ -22,6 +22,8 @@ void printFile(const char* path);  // a file on the SD card ("fm1buddy/installs/
 void printDir(const char* path);   // a folder on the SD card, for "ls"
 // USB audio in (uac_s3.cpp): the host task's turn; and the MIDI device of a USB address (usb_s3.cpp), -1 if none
 void audioPoll();
+// the stream's driver (stream_s3.cpp), and its turn in the host task
+void streamPoll();
 int usbSlot(uint8_t daddr);
 // USB MIDI for a computer (computer_s3.cpp): the port as a USB MIDI device, it's on, MIDI to it (device 0)
 void computerBegin();

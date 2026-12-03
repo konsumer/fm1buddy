@@ -172,9 +172,14 @@ static void drvClose(uint8_t daddr) {
 
 static const usbh_class_driver_t driver = {"UAC", drvInit, drvDeinit, drvOpen, drvSetConfig, drvXfer, drvClose};
 
+namespace board {
+const usbh_class_driver_t* streamDriver();  // stream_s3.cpp
+}
+
 extern "C" const usbh_class_driver_t* usbh_app_driver_get_cb(uint8_t* count) {
-  *count = 1;
-  return &driver;
+  static const usbh_class_driver_t all[2] = {driver, *board::streamDriver()};
+  *count = 2;
+  return all;
 }
 
 // ------------------------------------------------------------------------------ starting, stopping ---

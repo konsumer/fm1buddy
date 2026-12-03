@@ -26,6 +26,7 @@ All without a computer/phone/etc:
 - Sample slots on Felucca and the firmwares built on it that kept them (Skiff, JIANT, Melodee, ...): load a folder of WAVs (or one WAV) from `/sloop/samples` into USR1-3, for its SAMPLE engine. fomajam's drum kits load from setups
 - Act as USB disk (to manage files on SD)
 - MIDI-out, turn FM1 into a sequencer (on supported firmware, like [fomajam](https://github.com/konsumer/fomajam))
+- MDJ (the two-deck DJ firmware): make .wav files on the SD card ready for it (tempo, beat grid, key, waveforms and its index: no Mixxx or "Prepare stick" page), fix a track's tempo or beat, and be its USB stick and its Bluetooth DJ controller (mixer, jog wheels, cue points, track list) at once (MDJ mode). In Manager, with an MDJ that shows up on the hub or a `TRACKS` folder on the SD card. A running MDJ is a USB host, so it can't be seen on the hub: to put another firmware on, use Unbrick
 - FM1 Recover: write a firmware or backup to an FM-1 that won't start, like [FM-1-transporter](https://github.com/kurogedelic/FM-1-transporter) with no wiring needed (when people say "use RP2040")
 - Automation options, great for LLM development: switch it into USB MIDI mode from the serial console (`tools/s3.py usbmidi`), and back with a "magic" SysEx message (`tools/s3.py serial`), and switch to USB-disk (`tools/s3.py disk`) or eject disk on host to go back to serial. This means tests can run on the real thing.
 
@@ -81,7 +82,7 @@ pio run -e sim-4 && .pio/build/sim-4/program --fm1 --keys  # at the 4"'s (and th
 
 `tools/unit-test.sh` runs the tests of the MIDI mapping's rules and SLOOP's formats (`test/`: a sample slot made from
 .wav files must be the bytes SLOOP's own `tools/sampleio.py` makes). `--sloop` makes the simulator's FM-1 one running
-SLOOP 2.8, `--felucca` one running Felucca 1.6.1 (its 3 sample slots), `--smk` an SMK-37 Elite on its stock firmware, `--bigscreen` one whose firmware sends its screen (Manager > Big Screen). `--theme NAME` shows it in one of the themes (WHITE, NEON, ...), to check a page in all of them. `--clock` gives the simulator's keyboard
+SLOOP 2.8, `--felucca` one running Felucca 1.6.1 (its 3 sample slots), `--mdj` one running MDJ, in a mode where it is a USB MIDI device, `--smk` an SMK-37 Elite on its stock firmware, `--bigscreen` one whose firmware sends its screen (Manager > Big Screen). `--theme NAME` shows it in one of the themes (WHITE, NEON, ...), to check a page in all of them. `--clock` gives the simulator's keyboard
 MIDI clock to follow; `press X Y`, `release`, `finger2 X Y` and `lift2` in a script hold fingers down, for the touch
 controller.
 

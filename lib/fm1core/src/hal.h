@@ -138,6 +138,10 @@ enum DiskState { DISK_WAITING,    // for a computer
                  DISK_MOUNTED,    // a computer has it
                  DISK_EJECTED };  // the computer let it go: it's safe to stop
 int diskState();
+// the same, with the FM-1 as the computer: the SD card is the USB stick a firmware that plays from one reads (MDJ).
+// diskMode() is true in it too; Bluetooth MIDI runs (the DJ controller)
+bool stickMode();
+void stickModeSet(bool on);
 
 // Recovery: the FM-1 straight on the USB-C port (no hub), for one whose firmware doesn't start. A mode the board
 // restarts into, and out of (recoveryModeSet): the USB host doesn't start, nor Bluetooth. Then keyStart waits for the

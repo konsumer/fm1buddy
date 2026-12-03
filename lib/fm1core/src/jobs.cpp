@@ -1,5 +1,7 @@
 #include "jobs.h"
 
+#include <mutex>
+
 #include <ArduinoJson.h>
 #include <ctype.h>
 #include <dirent.h>
@@ -19,6 +21,7 @@
 #include "memory.h"
 #include "midi.h"
 #include "settings.h"
+#include "mdj.h"
 #include "sloop.h"
 #include "uboot.h"
 
@@ -53,8 +56,8 @@ static void progress(uint32_t d, uint32_t t) {
 
 static const char* NAMES[] = {"none", "hub", "download", "scan", "join", "install", "probe", "send", "voice", "keep",
                               "restore", "export", "backup", "prepare", "recover", "sloop backup", "sloop restore",
-                              "sloop project", "sloop song", "sloop song in", "sloop samples", "identify", "check update", "firmware update", "update"};
-static_assert(sizeof NAMES / sizeof *NAMES == UPDATE + 1, "a name for each job");
+                              "sloop project", "sloop song", "sloop song in", "sloop samples", "identify", "check update", "firmware update", "update", "mdj prepare"};
+static_assert(sizeof NAMES / sizeof *NAMES == MDJ_PREPARE + 1, "a name for each job");
 
 // a conversation in SysEx with the FM-1: routing stops meanwhile (its replies aren't for the other devices, and a
 // keyboard that doesn't take them in holds up the USB for everyone; nothing else lands in the middle of a message)
@@ -1411,6 +1414,38 @@ bool jobs::sloopSamples(int d, const std::string& source, int slot) {
   return sloopStart(SLOOP_SAMPLES, d, source, 0, slot);
 }
 
+// --------------------------------------------------------------------------------------------- MDJ ---
+static std::string mdjOnly;
+static std::mutex mdjLock;  // (the name is the UI's to read, the job's to change)
+static std::string mdjAt;
+
+static void mdjJob(void*) {
+  step = WORKING;
+  int made = 0;
+  std::string bad;
+  const char* e = mdj::prepare(mdjOnly, made, bad, progress, [](const std::string& name) {
+    std::lock_guard<std::mutex> g(mdjLock);
+    mdjAt = name + ": ";
+  });
+  saved = mdj::cancel ? "Stopped: " : "";
+  saved += made == 1 ? "1 track made ready." : std::to_string(made) + " tracks made ready.";
+  if (e) {
+    error = e;
+  } else if (!bad.empty()) {
+    error = "Not these: " + bad;
+  }
+  finish(!e && bad.empty());
+}
+
+bool jobs::mdjPrepare(const std::string& only) {
+  if (running) {
+    return false;
+  }
+  mdjOnly = only;
+  mdjAt.clear();
+  return start(MDJ_PREPARE, mdjJob);
+}
+
 std::string jobs::status() {
   switch ((int)step) {
     case JOINING:
@@ -1499,6 +1534,11 @@ std::string jobs::status() {
       return "Checking it " + std::to_string(t ? (unsigned long long)d * 100 / t : 0) + "%...";
     }
     case WORKING: {
+      if (kind == MDJ_PREPARE) {
+        uint32_t t = total, d = done;
+        std::lock_guard<std::mutex> g(mdjLock);
+        return mdjAt + (t ? std::to_string((unsigned long long)d * 100 / t) + "%" : std::string("looking at the tracks..."));
+      }
       uint32_t t = total, d = done;
       return doing + (t ? " " + std::to_string((unsigned long long)d * 100 / t) + "%..." : std::string("..."));
     }

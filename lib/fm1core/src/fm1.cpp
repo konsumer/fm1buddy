@@ -15,6 +15,7 @@
 
 #include "hal.h"
 #include "memory.h"
+#include "mdj.h"
 #include "midi.h"
 
 static const uint8_t HS_QUERY[] = {0xF0, 0x00, 0x32, 0x45, 0x00, 0x00, 0x00, 0x40, 0x7F, 0xF7};
@@ -936,7 +937,12 @@ static const char* comeBack(const Pkg& pkg, Fm1Progress cb) {
   cb(STEP_REBOOT, 0, 0);
   note("waiting for it to restart");
   wait(3000);
-  int d = waitFor(false, id, 40000);
+  int d = waitFor(false, id, mdj::package(pkg.path) ? 10000 : 40000);
+  if (d < 0 && mdj::package(pkg.path)) {  // (it's a USB host once it runs: it never says who it is)
+    note("MDJ: not back on USB MIDI, as it should be");
+    cb(STEP_DONE, 0, 0);
+    return 0;
+  }
   if (d < 0) {
     return "The FM-1 didn't come back: switch it off and on.";
   }

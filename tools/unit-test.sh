@@ -9,3 +9,5 @@ c++ -std=gnu++17 -Wall -I lib/fm1core/src -o build/sloopfmt_test test/sloopfmt_t
 build/sloopfmt_test
 c++ -std=gnu++17 -Wall -I lib/fm1core/src -o build/mirror_test test/mirror_test.cpp lib/fm1core/src/mirror.cpp
 build/mirror_test
+c++ -std=gnu++17 -O2 -Wall -I lib/fm1core/src -o build/mdjfmt_test test/mdjfmt_test.cpp lib/fm1core/src/mdjfmt.cpp
+build/mdjfmt_test

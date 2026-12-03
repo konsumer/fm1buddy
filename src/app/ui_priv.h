@@ -93,6 +93,8 @@ void soundsReprobe();                  // ask it again (after something changed 
 void soundsProbed();                   // a probe ended: what it said
 void sloopPage(lv_obj_t* page);        // SLOOP: backups, projects, sample slots
 void slotsPage(lv_obj_t* page);        // Felucca and the firmwares built on it: sample slots
+void mdjPage(lv_obj_t* page);          // MDJ: its tracks on the SD card, the card as its stick
+void deckPage(lv_obj_t* page);         // the DJ controller (all of the screen)
 void syxPage(lv_obj_t* page);          // a .syx
 void setupPage(lv_obj_t* page);        // a setup
 void settingsPage(lv_obj_t* page);

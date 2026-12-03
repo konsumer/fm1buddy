@@ -12,6 +12,7 @@
 #include "midi.h"
 #include "record.h"
 #include "sounds.h"
+#include "mdj.h"
 #include "ui_priv.h"
 
 using namespace ui;
@@ -457,6 +458,10 @@ void ui::soundsPage(lv_obj_t* page) {
   navRow(body, devText(LV_SYMBOL_SAVE "  Back up the FM-1").c_str(), "", backupPage, t.dim);
   navRow(body, LV_SYMBOL_WARNING "  Unbrick", devText("FM-1 won't start?").c_str(), recoverStartPage, t.dim);
 
+  if (mdj::there()) {  // (it's the USB host while it plays: never on the hub then)
+    navRow(body, LV_SYMBOL_AUDIO "  MDJ", "tracks, stick, controller", mdjPage, t.dim);
+  }
+
   // the device
   std::string opts;
   int n = 0, at = 0;
@@ -501,6 +506,9 @@ void ui::soundsPage(lv_obj_t* page) {
       asking = true;
       label(chips, "Asking what it speaks...", &lv_font_montserrat_12, t.dim);
     } else {
+      if (mdj::is(dev)) {
+        chip(chips, ("MDJ " + mdj::version(dev)).c_str(), t.knob[0]);
+      }
       if (speaks.share) {
         chip(chips, (std::string(speaks.app) + " " + speaks.appVersion).c_str(), t.knob[0]);
       }
@@ -513,7 +521,7 @@ void ui::soundsPage(lv_obj_t* page) {
       if (speaks.open) {
         chip(chips, "M-VAVE Open", t.knob[1]);
       }
-      if (!speaks.share && !speaks.stockVoice && !speaks.felucca && !speaks.open) {
+      if (!speaks.share && !speaks.stockVoice && !speaks.felucca && !speaks.open && !mdj::is(dev)) {
         label(chips, "SysEx only", &lv_font_montserrat_12, t.dim);
       }
     }

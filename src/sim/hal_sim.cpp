@@ -50,7 +50,7 @@ void hal::log(const char* fmt, ...) {
 
 // USB disk mode, pretended: no restart, and no computer (it's "mounted" after a moment; the script's "eject" lets it
 // go)
-static bool disk;
+static bool disk, stick;
 static uint32_t diskAt;
 static bool diskEjected;
 
@@ -63,6 +63,15 @@ void hal::diskModeSet(bool on) {
   disk = on;
   diskAt = hal::millis();
   diskEjected = false;
+}
+
+bool hal::stickMode() {
+  return stick;
+}
+
+void hal::stickModeSet(bool on) {
+  diskModeSet(on);
+  stick = on;
 }
 
 int hal::diskState() {

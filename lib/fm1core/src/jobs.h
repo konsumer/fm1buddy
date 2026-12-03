@@ -35,7 +35,8 @@ enum Kind { NONE,
             IDENTIFY,       // the FM-1's chip, through its boot loader, and back (uboot::lastChip)
             CHECK_UPDATE,   // fm1buddy's newest release, from the installer page (updateTag)
             FW_UPDATE,      // a firmware on the SD card replaced by its newer one from the Hub
-            UPDATE };       // fm1buddy's newest release onto this board (then it restarts)
+            UPDATE,         // fm1buddy's newest release onto this board (then it restarts)
+            MDJ_PREPARE };  // MDJ: the SD card's .wav files made ready for it (mdj.h)
 enum Step { IDLE,
             JOINING,
             FETCHING,
@@ -141,6 +142,8 @@ bool sloopProject(int d, const std::string& file, int from, int to);
 bool sloopSong(int d);
 bool sloopSongIn(int d, const std::string& file);
 bool sloopSamples(int d, const std::string& source, int slot);
+// MDJ's tracks (mdj.h): those that need it, or only this one ("/TRACKS/a.wav"), from its sound again. saved: what it did
+bool mdjPrepare(const std::string& only = "");
 // fm1buddy itself: its newest release for this board (FM1BUDDY_BIN), from the installer page. After CHECK_UPDATE:
 // updateTag is the newer release's tag, "" if this is the newest (or there's none for this board)
 bool checkUpdate();

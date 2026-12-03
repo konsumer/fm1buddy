@@ -25,9 +25,10 @@
 #include "memory.h"
 #include "port.h"
 
-static bool sdOk, logToSd, computer, disk, recovery;
+static bool sdOk, logToSd, computer, disk, stick, recovery;
 // USB disk mode (hal.h): set, then a restart. Kept across that restart only (a power cycle starts as ever)
 #define DISK_MODE 0x4449534B
+#define STICK_MODE 0x5354434B
 static RTC_NOINIT_ATTR uint32_t diskFlag;
 // recovery mode (hal.h), the same way
 #define RECOVERY_MODE 0x52435652
@@ -235,12 +236,13 @@ void board::begin() {
   tlsKeep();
   sdOk = port::sdBegin();
   WiFi.mode(WIFI_OFF);
-  disk = diskFlag == DISK_MODE && sdOk;
+  stick = diskFlag == STICK_MODE && sdOk;
+  disk = stick || (diskFlag == DISK_MODE && sdOk);
   diskFlag = 0;
   if (disk) {  // the card is the computer's: nothing here touches it, no log on it
     usbState = 1;
     earlyLines();
-    hal::log(APP_NAME ": USB disk mode (%u MB)", (unsigned)((uint64_t)port::sdSectors() * port::sdSectorSize() >> 20));
+    hal::log(APP_NAME ": USB %s mode (%u MB)", stick ? "stick" : "disk", (unsigned)((uint64_t)port::sdSectors() * port::sdSectorSize() >> 20));
     return;
   }
   // a computer on the USB-C port (it sends start-of-frames): stay its serial port. Else: the USB host
@@ -433,6 +435,17 @@ void hal::computerMidiSet(bool on) {
 
 bool hal::onComputer() {
   return computer;
+}
+
+bool hal::stickMode() {
+  return stick;
+}
+
+void hal::stickModeSet(bool on) {
+  diskFlag = on ? STICK_MODE : 0;
+  hal::log("usb: %s USB stick mode: restarting", on ? "into" : "out of");
+  flushLog();
+  esp_restart();
 }
 
 void hal::diskModeSet(bool on) {

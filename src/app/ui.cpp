@@ -800,7 +800,7 @@ void ui::begin() {
     hal::touchCal(&cal);
   }
   bool bt = false;
-  if (!hal::recoveryMode() && hal::load("bluetooth", &bt, 1) && bt) {
+  if (!hal::recoveryMode() && ((hal::load("bluetooth", &bt, 1) && bt) || hal::stickMode())) {
     hal::bleOn(true);
   }
   play::begin();
@@ -809,9 +809,10 @@ void ui::begin() {
   if (!hal::diskMode() && !hal::recoveryMode()) {
     midi::loadMap();
   }
-  midi::route(routing && !hal::diskMode() && !hal::recoveryMode());
+  midi::route(hal::stickMode() || (routing && !hal::diskMode() && !hal::recoveryMode()));
   if (hal::diskMode() || hal::recoveryMode()) {
-    go(hal::diskMode() ? diskPage : recoverPage);
+    go(hal::stickMode() ? deckPage : hal::diskMode() ? diskPage
+                                                     : recoverPage);
   } else {
     midi::mount(MIDI_TOUCH, 0, 0, "Touch");  // the touchscreen, as a controller that's always there
     static const Tab tabs[STARTS] = {FIRMWARE, MIDI, MIDI, MIDI, SOUNDS, FIRMWARE, MIDI, SOUNDS};

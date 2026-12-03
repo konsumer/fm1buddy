@@ -50,6 +50,7 @@ static struct {
   // fomajam: its song (a version 9 one is 11914 bytes, starting with 9 and the tempo), its kits, and one coming in
   bool fomajam, playing;
   bool sloop;      // it runs SLOOP (its editor protocol: sloopAnswer)
+  bool mdj;        // ... or MDJ
   bool felucca;    // ... or plain Felucca (the same, but 3 sample slots, no backups)
   bool kitten;     // ... or Kitten Synths (SLOOP, saying only "FELUCCA 2.8-KITTEN BETA")
   bool lostCal;    // its flash's SMK-37 calibration sector is blank (an SMK-37 that lost it: it looks like an FM-1)
@@ -595,6 +596,10 @@ void fake::feluccaMode(bool on) {
   f.sloop = f.felucca = on;
 }
 
+void fake::mdjMode(bool on) {
+  f.mdj = on;
+}
+
 void fake::lostCalMode(bool on) {
   f.lostCal = on;
 }
@@ -1056,7 +1061,7 @@ void fake::keysClock(bool on) {
 
 static void run(bool fm1, int keys) {
   if (fm1) {
-    f.ident = f.smk ? "SMK-37 Elite_016" : f.fomajam ? "FM-1_961"
+    f.ident = f.mdj ? "FM-1_15003700" : f.smk ? "SMK-37 Elite_016" : f.fomajam ? "FM-1_961"
                                                      : "FM-1_015";
     f.next = decltype(f.state)::RUN;
     f.mountAt = hal::millis() + 500;
@@ -1078,6 +1083,7 @@ static void run(bool fm1, int keys) {
       midi::mount(FM1, 0x1209, 0x0001,
                   f.state == decltype(f.state)::LOADER ? (f.smk ? "ota-SMK-37 Elite" : "ota-FM-1")
                   : f.fomajam || f.sloop               ? "Felucca"
+                  : f.mdj                              ? "MDJ FM-1"
                   : f.smk                              ? "SMK-37 Elite"
                                                        : "FM-1",
                   "A");

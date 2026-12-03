@@ -180,6 +180,9 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[i], "--felucca")) {
       fm1 = true;
       fake::feluccaMode(true);
+    } else if (!strcmp(argv[i], "--mdj")) {
+      fm1 = true;
+      fake::mdjMode(true);
     } else if (!strcmp(argv[i], "--other") && i + 1 < argc) {
       fake::otherMode(argv[++i]);
     } else if (!strcmp(argv[i], "--clock")) {

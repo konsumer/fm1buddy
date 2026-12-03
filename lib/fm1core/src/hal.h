@@ -185,17 +185,10 @@ void audioOn(bool on);
 uint32_t audioRead(uint8_t* out, uint32_t max);  // what's waiting, up to max bytes (whole frames)
 uint32_t audioLost();                            // packets that never came, since it started
 
-// 2 TURN's stream (its bulk endpoint: interface class FF, subclass 32, protocol 54). For now a test of it: numbered
-// packets sent as fast as it takes them while streamTest(true), from any thread
-struct StreamStats {
-  bool there, on;
-  uint32_t bytes;   // sent since it was turned on
-  uint32_t ms;      // since then
-  uint32_t errors;  // transfers that failed
-  uint32_t worst;   // the longest 4 KiB took, in ms
-};
-void streamStats(StreamStats& out);
-void streamTest(bool on);
+// 2 TURN's stream (interface class FF, subclass 32, protocol 54: a bulk endpoint each way). Messages: deck.h
+uint32_t streamThere();                          // 0: none; else a number, another each time one comes
+bool streamSend(const void* p, uint32_t n);      // whole words, all of it or (no room yet) none; from one thread
+bool streamRecv(uint8_t out[64]);                // a packet it sent, if there's one; from one thread
 
 // run fn on a thread of its own (on the board: with that much stack, at that priority; 1 is a job's)
 void spawn(void (*fn)(void*), void* arg, uint32_t stack = 16384, int priority = 1);

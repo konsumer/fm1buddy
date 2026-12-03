@@ -356,11 +356,17 @@ void hal::spawn(void (*fn)(void*), void* arg, uint32_t, int) {
 
 // ------------------------------------------------------------------------------------- storage ---
 // the pretend FM-1's boot loader (fake.cpp)
-void hal::streamStats(StreamStats& s) {
-  s = {};
+uint32_t hal::streamThere() {
+  return 0;
 }
 
-void hal::streamTest(bool) {}
+bool hal::streamSend(const void*, uint32_t) {
+  return false;
+}
+
+bool hal::streamRecv(uint8_t*) {
+  return false;
+}
 
 bool hal::storageSeen(uint16_t vid, uint16_t pid) {
   return fake::storageThere(vid, pid);

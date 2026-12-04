@@ -127,8 +127,9 @@ void ui::driveStartPage(lv_obj_t* page) {
     lv_obj_add_state(b, LV_STATE_DISABLED);
   }
   wrapped(body,
-          "The FM-1 has to be straight on fm1buddy's USB-C (a cable, no hub), and fm1buddy on its battery: the FM-1 "
-          "gives no power. When the FM-1 ejects it, or you tap Stop, both go back as they were.",
+          "The FM-1 has to be straight on fm1buddy's USB-C (no hub), through a USB power splitter with a charger on it "
+          "(or fm1buddy on its battery): the FM-1 gives no power. When the FM-1 ejects it, or you tap Stop, both go "
+          "back as they were.",
           &lv_font_montserrat_12, t.dim);
 }
 

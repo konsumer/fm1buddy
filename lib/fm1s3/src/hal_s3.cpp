@@ -25,9 +25,11 @@
 #include "memory.h"
 #include "port.h"
 
+static bool forFm1;
 static bool sdOk, logToSd, computer, disk, recovery;
 // USB disk mode (hal.h): set, then a restart. Kept across that restart only (a power cycle starts as ever)
 #define DISK_MODE 0x4449534B
+#define DRIVE_MODE 0x44524956  // the same, for the FM-1
 static RTC_NOINIT_ATTR uint32_t diskFlag;
 // recovery mode (hal.h), the same way
 #define RECOVERY_MODE 0x52435652
@@ -235,7 +237,8 @@ void board::begin() {
   tlsKeep();
   sdOk = port::sdBegin();
   WiFi.mode(WIFI_OFF);
-  disk = diskFlag == DISK_MODE && sdOk;
+  forFm1 = diskFlag == DRIVE_MODE && sdOk;
+  disk = (diskFlag == DISK_MODE || forFm1) && sdOk;
   diskFlag = 0;
   if (disk) {  // the card is the computer's: nothing here touches it, no log on it
     usbState = 1;
@@ -435,9 +438,13 @@ bool hal::onComputer() {
   return computer;
 }
 
-void hal::diskModeSet(bool on) {
-  diskFlag = on ? DISK_MODE : 0;
-  hal::log("usb: %s USB disk mode: restarting", on ? "into" : "out of");
+bool hal::diskForFm1() {
+  return forFm1;
+}
+
+void hal::diskModeSet(bool on, bool fm1) {
+  diskFlag = !on ? 0 : fm1 ? DRIVE_MODE : DISK_MODE;
+  hal::log("usb: %s USB disk mode%s: restarting", on ? "into" : "out of", fm1 ? " (the FM-1's drive)" : "");
   flushLog();
   esp_restart();
 }

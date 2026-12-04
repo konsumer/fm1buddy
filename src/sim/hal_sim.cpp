@@ -58,8 +58,14 @@ bool hal::diskMode() {
   return disk;
 }
 
-void hal::diskModeSet(bool on) {
+static bool diskFm1;
+bool hal::diskForFm1() {
+  return diskFm1;
+}
+
+void hal::diskModeSet(bool on, bool fm1) {
   hal::log("usb: %s USB disk mode (a restart, on the board)", on ? "into" : "out of");
+  diskFm1 = on && fm1;
   disk = on;
   diskAt = hal::millis();
   diskEjected = false;

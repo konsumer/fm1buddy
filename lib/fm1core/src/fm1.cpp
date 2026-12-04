@@ -657,7 +657,14 @@ static struct {
   uint8_t tries;
   bool done, ok;
   Fm1Id id;
+  uint8_t drive, driveTries;  // its firmware has the drive switches (fm1::drive): their version, 0 none
+  uint32_t driveAt;
 } ids[MIDI_DEVS];
+
+// the drive switches (FM1 DRIVE's platform/src/usb_host.c): asked F0 7D 'f' 'm' '1' 'd' 00 F7, it answers
+// F0 7D 'f' 'm' '1' 'd' 7F VERSION F7; 01 switches it to the USB host of a drive
+static const uint8_t DRIVE_ASK[8] = {0xF0, 0x7D, 'f', 'm', '1', 'd', 0x00, 0xF7};
+static const uint8_t DRIVE_HOST[8] = {0xF0, 0x7D, 'f', 'm', '1', 'd', 0x01, 0xF7};
 
 void fm1::watch() {
   if (busy) {
@@ -678,10 +685,28 @@ void fm1::watch() {
       s.done = !candidateDev(v);
       continue;
     }
+    uint8_t pkt[SYSEX_MAX];
+    if (s.done && s.ok && s.driveTries < 2) {  // then: does it have the drive switches (asked live, every time)
+      if (!s.driveAt) {
+        midi::drain(d);
+        midi::send(d, DRIVE_ASK, sizeof DRIVE_ASK);
+        s.driveAt = now | 1;
+      } else if (uint32_t n = midi::sysex(d, pkt)) {
+        if (n == 9 && !memcmp(pkt, DRIVE_ASK, 6) && pkt[6] == 0x7F) {
+          s.drive = pkt[7] ? pkt[7] : 1;
+          s.driveTries = 2;
+          midi::seq++;
+          hal::log("fm1: %d has the drive switches (%u)", d, (unsigned)s.drive);
+        }
+      } else if (now - s.driveAt > 1000) {
+        s.driveAt = 0;
+        s.driveTries++;
+      }
+      continue;
+    }
     if (s.done) {
       continue;
     }
-    uint8_t pkt[SYSEX_MAX];
     if (!s.sentAt) {
       if ((int32_t)(now - s.askAt) >= 0) {
         midi::drain(d);
@@ -704,6 +729,19 @@ void fm1::watch() {
       }
     }
   }
+}
+
+int fm1::drive(int d) {
+  return known(d) ? ids[d].drive : 0;
+}
+
+bool fm1::driveHost(int d) {
+  if (!drive(d)) {
+    return false;
+  }
+  bool ok = midi::sendWait(d, DRIVE_HOST, sizeof DRIVE_HOST, 500);
+  hal::log("fm1: %d told to be a drive's host%s", d, ok ? "" : ": it didn't go");
+  return ok;
 }
 
 const Fm1Id* fm1::known(int d) {

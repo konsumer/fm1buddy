@@ -133,7 +133,8 @@ bool onComputer();  // a computer is on the port now (as its serial port, or USB
 // into, and out of (diskModeSet; the simulator only pretends): in it, sd() is 0 (nothing here reads or writes the
 // card) and the USB host doesn't run
 bool diskMode();
-void diskModeSet(bool on);
+void diskModeSet(bool on, bool forFm1 = false);  // forFm1: the drive is the FM-1's (fm1::driveHost)
+bool diskForFm1();
 enum DiskState { DISK_WAITING,    // for a computer
                  DISK_MOUNTED,    // a computer has it
                  DISK_EJECTED };  // the computer let it go: it's safe to stop

@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <USB.h>
 #include <USBMSC.h>
+#include <diskio_impl.h>
 
 #include "board.h"
 #include "hal.h"
@@ -19,12 +20,8 @@ static int32_t onRead(uint32_t lba, uint32_t offset, void* buf, uint32_t bufsize
   if (offset % n || bufsize % n) {
     return -1;
   }
-  for (uint32_t i = 0; i < bufsize / n; i++) {
-    if (!port::sdRead((uint8_t*)buf + i * n, lba + offset / n + i)) {
-      return -1;
-    }
-  }
-  return bufsize;
+  // all of them in one read from the card (a sector at a time is too slow for the FM-1 reading a file)
+  return disk_read(0, (BYTE*)buf, lba + offset / n, bufsize / n) == RES_OK ? (int32_t)bufsize : -1;
 }
 
 static int32_t onWrite(uint32_t lba, uint32_t offset, uint8_t* buf, uint32_t bufsize) {

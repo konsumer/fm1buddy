@@ -78,6 +78,10 @@ const char* install(const Pkg& pkg, Fm1Progress cb, FILE* rec = 0, int on = -1);
 bool takes(int d, const char* product);
 // call often (not while installing): asks each device that may be an FM-1 who it is, once it has settled
 void watch();
+// the drive switches: device d's firmware has them (their version), 0 if not or not known yet; and telling it to be the
+// USB host of a drive (then the board becomes the drive: hal::diskModeSet(true, true))
+int drive(int d);
+bool driveHost(int d);
 // what device d said it is (an FM-1, or its loader), or 0
 const Fm1Id* known(int d);
 // device d may be an FM-1, by its USB name: only those are asked anything (never other gear)

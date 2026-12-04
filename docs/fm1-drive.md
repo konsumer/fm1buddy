@@ -9,12 +9,12 @@ in [FM1 DRIVE](https://github.com/konsumer/fm1drive), the example firmware.
 ## Using it
 
 1. Install a firmware that has the switches on the FM-1 (FM1 DRIVE, for now).
-2. With the FM-1 on fm1buddy as usual, open **Manager**. **Its drive** shows only if the firmware running now answers
+2. With the FM-1 on fm1buddy as usual, open **Manager**. **Share SD card** shows only if the firmware running now answers
    that it has the switches.
 3. Connect the FM-1 **straight to fm1buddy's USB-C, with no hub**, through a **USB power splitter** (a Y cable with a
    power input, a charger on it): the FM-1 gives no power on its port, and the splitter powers both whichever is the
    host. fm1buddy's battery works too, if it has one.
-4. **Its drive > Be its drive**. fm1buddy tells the FM-1 to be a USB host, then restarts as a USB drive (its SD card).
+4. **Share SD card > Share it**. fm1buddy tells the FM-1 to be a USB host, then restarts as a USB drive (its SD card).
    Its screen says when the FM-1 has it.
 5. To end it, either eject on the FM-1 (REC in FM1 DRIVE) or tap **Stop** on fm1buddy. Both go back as they were: fm1buddy
    restarts as itself, and the FM-1 becomes a USB MIDI device again (on its own, within about half a second of the drive

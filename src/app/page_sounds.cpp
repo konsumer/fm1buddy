@@ -456,7 +456,7 @@ void ui::soundsPage(lv_obj_t* page) {
   navRow(body, LV_SYMBOL_AUDIO "  Record audio", record::recording() ? "recording" : "", recordPage, t.knob[0]);
   navRow(body, devText(LV_SYMBOL_SAVE "  Back up the FM-1").c_str(), "", backupPage, t.dim);
   if (fm1::drive(dev)) {
-    navRow(body, LV_SYMBOL_DRIVE "  Its drive", "the SD card, for the FM-1", driveStartPage, t.knob[0]);
+    navRow(body, LV_SYMBOL_DRIVE "  Share SD card", "a USB drive for the FM-1", driveStartPage, t.knob[0]);
   }
   navRow(body, LV_SYMBOL_WARNING "  Unbrick", devText("FM-1 won't start?").c_str(), recoverStartPage, t.dim);
 

@@ -66,7 +66,7 @@ void ui::diskPage(lv_obj_t* page) {
   fullscreen(true);
   sure = false;
   bool fm1 = hal::diskForFm1();
-  header(page, fm1 ? LV_SYMBOL_DRIVE "  The FM-1's drive" : LV_SYMBOL_USB "  USB disk");
+  header(page, fm1 ? LV_SYMBOL_DRIVE "  Shared with the FM-1" : LV_SYMBOL_USB "  USB disk");
   lv_obj_t* body = scroller(page);
   lv_obj_set_style_pad_row(body, 6, 0);
   wrapped(body,
@@ -106,7 +106,7 @@ static void driveTapped(lv_event_t*) {
 
 void ui::driveStartPage(lv_obj_t* page) {
   const Theme& t = theme();
-  header(page, "Its drive", soundsPage);
+  header(page, "Share SD card", soundsPage);
   driveDev = fm1::current();
   for (int d = 0; d < MIDI_DEVS; d++) {
     if (fm1::drive(d)) {
@@ -122,7 +122,7 @@ void ui::driveStartPage(lv_obj_t* page) {
           &lv_font_montserrat_14, t.text);
   lv_obj_t* row = box(body, LV_FLEX_FLOW_ROW);
   lv_obj_set_style_pad_top(row, 6, 0);
-  lv_obj_t* b = button(row, LV_SYMBOL_DRIVE " Be its drive", driveTapped);
+  lv_obj_t* b = button(row, LV_SYMBOL_DRIVE " Share it", driveTapped);
   if (!hal::sd() || !fm1::drive(driveDev)) {
     lv_obj_add_state(b, LV_STATE_DISABLED);
   }

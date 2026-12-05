@@ -1,6 +1,6 @@
-// The stand for the FM-1 and fm1buddy, made for your board and where you want its screen: the stand's OpenSCAD file
-// run in the browser (with the case maker's OpenSCAD and 3D view), and its STLs to download. Made once the stand is
-// on screen
+// The flat stand for the FM-1 and fm1buddy, made for your board, its side and which way its screen is: the stand's
+// OpenSCAD file run in the browser (with the case maker's OpenSCAD and 3D view), and its STLs to download. Made once
+// the stand is on screen
 import { render, viewer } from './casemaker.js'
 
 const FILE = 'fm1buddy-stand.scad'
@@ -8,8 +8,7 @@ const SIZES = { s3: '2.8', 's3-35': '3.5', 's3-4': '4' }
 
 // the pieces of the view, and their colors (the installer page's)
 const PIECES = [
-  { piece: 'base', color: 0x7d818b },
-  { piece: 'view_panel', color: 0x8b8f99 },
+  { piece: 'base', scad: 'whole', color: 0x7d818b },
   { piece: 'view_fm1', color: 0x1c1c1f },
   { piece: 'view_case', color: 0x36b37e },
   { piece: 'view_board', color: 0x26262b }
@@ -31,10 +30,11 @@ export function init() {
   const status = $('.maker-status')
   const canvas = $('canvas')
   const still = $('.case-view img')
-  const fmT = $('[name=fm_t]')
-  const links = { base: $('.stand-base'), panel: $('.stand-panel') }
+  // the parts to download (the whole stand in one piece too): each made when it's asked for
+  const links = { fm1: $('.stand-fm1'), dock: $('.stand-dock'), whole: $('.stand-whole') }
   let board = 's3'
-  let hud = 'center'
+  let side = 'right'
+  let screen = 'portrait'
   let view, timer, busy, again, started
   const urls = {}
 
@@ -42,10 +42,10 @@ export function init() {
     status.textContent = text
     status.className = `note maker-status${bad ? ' bad' : ''}`
   }
-  const defines = () => ({ board: `"${SIZES[board]}"`, hud: `"${hud}"`, fm_t: +fmT.value || 18 })
-  const name = (part) => `fm1buddy-stand-${board}-${hud}${+fmT.value !== 18 ? `-${fmT.value}mm` : ''}-${part}.stl`
+  const defines = () => ({ board: `"${SIZES[board]}"`, side: `"${side}"`, screen: `"${screen}"` })
+  const name = (part) => `fm1buddy-stand-${board}-${screen}-${side}-${part}.stl`
 
-  // the view of the stand as picked; the STLs are made when they're asked for (each takes a while)
+  // the view of the stand as picked
   const make = async () => {
     if (busy) {
       again = true
@@ -65,7 +65,7 @@ export function init() {
     try {
       view ||= await viewer(canvas)
       for (const p of PIECES) {
-        const stl = await render({ ...defines(), piece: `"${p.piece}"` }, FILE).catch((e) => {
+        const stl = await render({ ...defines(), piece: `"${p.scad || p.piece}"` }, FILE).catch((e) => {
           if (p.piece === 'base') {
             throw e
           }
@@ -73,8 +73,8 @@ export function init() {
         })
         view.set(p.piece, stl, p.color)
         if (p.piece === 'base') {
-          urls.base = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }))
-          links.base.href = urls.base
+          urls.whole = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }))
+          links.whole.href = urls.whole
         }
       }
       view.fit()
@@ -101,27 +101,28 @@ export function init() {
     }
   }
 
-  // the panel to print (face up): made when it's asked for
-  links.panel.onclick = async (e) => {
-    const a = links.panel
-    if (urls.panel || a.getAttribute('aria-disabled')) {
-      return
-    }
-    e.preventDefault()
-    a.setAttribute('aria-disabled', 'true')
-    const made = JSON.stringify(defines())
-    try {
-      const stl = await render({ ...defines(), piece: '"panel"' }, FILE)
-      a.removeAttribute('aria-disabled')
-      if (made !== JSON.stringify(defines())) {
-        return // (changed meanwhile)
+  // a part to print: made when it's asked for
+  for (const [part, a] of Object.entries(links)) {
+    a.onclick = async (e) => {
+      if (urls[part] || a.getAttribute('aria-disabled')) {
+        return
       }
-      urls.panel = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }))
-      a.href = urls.panel
-      a.click()
-    } catch (err) {
-      say(`It didn’t work: ${err.message}`, true)
-      a.removeAttribute('aria-disabled')
+      e.preventDefault()
+      a.setAttribute('aria-disabled', 'true')
+      const made = JSON.stringify(defines())
+      try {
+        const stl = await render({ ...defines(), piece: `"${part}"` }, FILE)
+        a.removeAttribute('aria-disabled')
+        if (made !== JSON.stringify(defines())) {
+          return // (changed meanwhile)
+        }
+        urls[part] = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }))
+        a.href = urls[part]
+        a.click()
+      } catch (err) {
+        say(`It didn’t work: ${err.message}`, true)
+        a.removeAttribute('aria-disabled')
+      }
     }
   }
 
@@ -142,15 +143,17 @@ export function init() {
   const pickBoard = radios('.stand-board', 'board', (v) => {
     board = v
   })
-  radios('.stand-hud', 'hud', (v) => {
-    hud = v
+  radios('.stand-side', 'side', (v) => {
+    side = v
+  })
+  radios('.stand-screen', 'screen', (v) => {
+    screen = v
   })
   setBoard = (id) => {
     if (SIZES[id] && id !== board) {
       pickBoard(id)
     }
   }
-  fmT.oninput = changed
 
   new IntersectionObserver(
     (seen, o) => {

@@ -129,6 +129,37 @@ FM-1 ───────┘                 │
               <p class="note maker-status"></p>
             </div>
           </div>
+          <h2>A stand</h2>
+          <div class="case" id="stand">
+            <div class="case-view">
+              <img src="case/stand.png" alt="The stand: the FM-1 in front, fm1buddy up behind it" width="450" height="350" loading="lazy" />
+              <canvas hidden aria-label="The stand in 3D: drag to turn it"></canvas>
+            </div>
+            <div>
+              <p>The FM-1 in a tray, tilted toward you, and fm1buddy (in its case) up behind it, like a heads-up display. Under the screen, a closed bay for the cables: the FM-1's ports open into it, and so does fm1buddy's USB-C, so the OTG adapter and the hub sit in there, out of sight, and the cables go out the back. The gap behind the FM-1 is for its power switch.</p>
+              <p>Two parts, printed without supports (PLA or PETG): the base as it stands, and the panel face up. The panel slides down into the grooves in the base's sides; plug the adapter into the case from behind it, through its window. It needs a printer bed of about 180 &times; 190 mm, and 4 rubber feet (8 mm) underneath.</p>
+              <div class="board-switch stand-board" role="radiogroup" aria-label="the board's screen">
+                <button type="button" role="radio" aria-checked="true" data-board="s3">2.8"</button>
+                <button type="button" role="radio" aria-checked="false" data-board="s3-35">3.5"</button>
+                <button type="button" role="radio" aria-checked="false" data-board="s3-4">4"</button>
+              </div>
+              <div class="board-switch stand-hud" role="radiogroup" aria-label="where the screen is">
+                <button type="button" role="radio" aria-checked="false" data-hud="left">Left</button>
+                <button type="button" role="radio" aria-checked="true" data-hud="center">Middle</button>
+                <button type="button" role="radio" aria-checked="false" data-hud="right">Right</button>
+              </div>
+              <div class="maker-size">
+                <label>The FM-1's thickness <input name="fm_t" type="number" min="12" max="30" step="0.5" value="18" /></label>
+                <span>mm (its body, without the knobs)</span>
+              </div>
+              <p class="note">Not printed yet: tell us how it fits (<a href="https://github.com/konsumer/fm1buddy/issues">an issue</a>, with a photo).</p>
+              <div class="actions">
+                <a class="button stand-base" aria-disabled="true">Base</a>
+                <a class="button secondary stand-panel" aria-disabled="true">Panel</a>
+              </div>
+              <p class="note maker-status"></p>
+            </div>
+          </div>
           <h2>What it can't do</h2>
           <ul>
             <li><strong>Up to 4 USB MIDI devices on the hub:</strong> the FM-1 and 3 controllers, say.</li>

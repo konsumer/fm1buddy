@@ -1,0 +1,165 @@
+// The stand for the FM-1 and fm1buddy, made for your board and where you want its screen: the stand's OpenSCAD file
+// run in the browser (with the case maker's OpenSCAD and 3D view), and its STLs to download. Made once the stand is
+// on screen
+import { render, viewer } from './casemaker.js'
+
+const FILE = 'fm1buddy-stand.scad'
+const SIZES = { s3: '2.8', 's3-35': '3.5', 's3-4': '4' }
+
+// the pieces of the view, and their colors (the installer page's)
+const PIECES = [
+  { piece: 'base', color: 0x7d818b },
+  { piece: 'view_panel', color: 0x8b8f99 },
+  { piece: 'view_fm1', color: 0x1c1c1f },
+  { piece: 'view_case', color: 0x36b37e },
+  { piece: 'view_board', color: 0x26262b }
+]
+
+let setBoard = () => {}
+
+// the stand for a board (s3, s3-35, s3-4): the installer's switch picks it here too
+export function pickStand(id) {
+  setBoard(id)
+}
+
+export function init() {
+  const box = document.getElementById('stand')
+  if (!box) {
+    return
+  }
+  const $ = (s) => box.querySelector(s)
+  const status = $('.maker-status')
+  const canvas = $('canvas')
+  const still = $('.case-view img')
+  const fmT = $('[name=fm_t]')
+  const links = { base: $('.stand-base'), panel: $('.stand-panel') }
+  let board = 's3'
+  let hud = 'center'
+  let view, timer, busy, again, started
+  const urls = {}
+
+  const say = (text, bad) => {
+    status.textContent = text
+    status.className = `note maker-status${bad ? ' bad' : ''}`
+  }
+  const defines = () => ({ board: `"${SIZES[board]}"`, hud: `"${hud}"`, fm_t: +fmT.value || 18 })
+  const name = (part) => `fm1buddy-stand-${board}-${hud}${+fmT.value !== 18 ? `-${fmT.value}mm` : ''}-${part}.stl`
+
+  // the view of the stand as picked; the STLs are made when they're asked for (each takes a while)
+  const make = async () => {
+    if (busy) {
+      again = true
+      return
+    }
+    busy = true
+    for (const [part, a] of Object.entries(links)) {
+      if (urls[part]) {
+        URL.revokeObjectURL(urls[part])
+        delete urls[part]
+      }
+      a.removeAttribute('href')
+      a.download = name(part)
+      a.setAttribute('aria-disabled', 'true')
+    }
+    say(view ? 'Making it…' : 'Getting OpenSCAD (about 11 MB, once)…')
+    try {
+      view ||= await viewer(canvas)
+      for (const p of PIECES) {
+        const stl = await render({ ...defines(), piece: `"${p.piece}"` }, FILE).catch((e) => {
+          if (p.piece === 'base') {
+            throw e
+          }
+          return null
+        })
+        view.set(p.piece, stl, p.color)
+        if (p.piece === 'base') {
+          urls.base = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }))
+          links.base.href = urls.base
+        }
+      }
+      view.fit()
+      still.hidden = true
+      canvas.hidden = false
+      for (const a of Object.values(links)) {
+        a.removeAttribute('aria-disabled')
+      }
+      say('Drag it to turn it.')
+    } catch (e) {
+      say(`It didn’t work: ${e.message}`, true)
+    } finally {
+      busy = false
+      if (again) {
+        again = false
+        make()
+      }
+    }
+  }
+  const changed = () => {
+    if (started) {
+      clearTimeout(timer)
+      timer = setTimeout(make, 300)
+    }
+  }
+
+  // the panel to print (face up): made when it's asked for
+  links.panel.onclick = async (e) => {
+    const a = links.panel
+    if (urls.panel || a.getAttribute('aria-disabled')) {
+      return
+    }
+    e.preventDefault()
+    a.setAttribute('aria-disabled', 'true')
+    const made = JSON.stringify(defines())
+    try {
+      const stl = await render({ ...defines(), piece: '"panel"' }, FILE)
+      a.removeAttribute('aria-disabled')
+      if (made !== JSON.stringify(defines())) {
+        return // (changed meanwhile)
+      }
+      urls.panel = URL.createObjectURL(new Blob([stl], { type: 'model/stl' }))
+      a.href = urls.panel
+      a.click()
+    } catch (err) {
+      say(`It didn’t work: ${err.message}`, true)
+      a.removeAttribute('aria-disabled')
+    }
+  }
+
+  const radios = (sel, attr, set) => {
+    const buttons = [...box.querySelectorAll(`${sel} button`)]
+    const pick = (v) => {
+      for (const b of buttons) {
+        b.setAttribute('aria-checked', String(b.dataset[attr] === v))
+      }
+      set(v)
+      changed()
+    }
+    for (const b of buttons) {
+      b.onclick = () => pick(b.dataset[attr])
+    }
+    return pick
+  }
+  const pickBoard = radios('.stand-board', 'board', (v) => {
+    board = v
+  })
+  radios('.stand-hud', 'hud', (v) => {
+    hud = v
+  })
+  setBoard = (id) => {
+    if (SIZES[id] && id !== board) {
+      pickBoard(id)
+    }
+  }
+  fmT.oninput = changed
+
+  new IntersectionObserver(
+    (seen, o) => {
+      if (seen.some((s) => s.isIntersecting)) {
+        o.disconnect()
+        started = true
+        changed()
+      }
+    },
+    { rootMargin: '300px' }
+  ).observe(box)
+}

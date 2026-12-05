@@ -23,7 +23,7 @@ void (*jobDone)();
 
 using namespace ui;
 
-static lv_obj_t *rail, *pageObj, *tabs[TABS], *stSd, *stWifi, *stBt, *stFm1, *stPower, *stBat, *stBolt;
+static lv_obj_t *rail, *pageObj, *tabs[TABS], *stSd, *stWifi, *stBt, *stFm1, *stPower, *stBat, *stBolt, *stRadios;
 static Tab tab = FIRMWARE;
 static Builder current = firmwarePage;
 static uint32_t seenFinished;  // jobs::finished, as last seen
@@ -381,6 +381,11 @@ static void railStatus() {
   lv_obj_set_style_opa(stWifi, wifi ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
   lv_obj_set_style_text_color(stBt, color(t.accent), 0);
   lv_obj_set_style_opa(stBt, hal::bleIsOn() ? LV_OPA_COVER : LV_OPA_TRANSP, 0);
+  if (hal::portrait) {  // (on the bar: only what shows, so it centers over the FM-1's name)
+    lv_obj_update_flag(stWifi, LV_OBJ_FLAG_HIDDEN, !wifi);
+    lv_obj_update_flag(stBt, LV_OBJ_FLAG_HIDDEN, !hal::bleIsOn());
+    lv_obj_update_flag(stRadios, LV_OBJ_FLAG_HIDDEN, !wifi && !hal::bleIsOn());
+  }
   int d = fm1::current();
   const Fm1Id* id = fm1::known(d);
   lv_obj_set_style_text_color(stFm1, color(!id ? t.dim : id->ota() ? t.knob[1]
@@ -505,7 +510,7 @@ static void build() {
     lv_obj_set_width(row, LV_SIZE_CONTENT);
     lv_obj_set_style_pad_column(row, 4, 0);
   }
-  lv_obj_t* radios = ui::box(row, LV_FLEX_FLOW_ROW);  // side by side: four tabs and all this fit
+  lv_obj_t* radios = stRadios = ui::box(row, LV_FLEX_FLOW_ROW);  // side by side: four tabs and all this fit
   lv_obj_set_width(radios, bar ? LV_SIZE_CONTENT : RAIL_W);
   lv_obj_set_flex_align(radios, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_column(radios, 2, 0);

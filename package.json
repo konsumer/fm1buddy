@@ -3,6 +3,6 @@
   "private": true,
   "scripts": {
     "fmt": "npx -y prettier -w site README.md LICENSING.md && clang-format -i src/*/*.cpp src/*/*.h lib/*/src/*.cpp lib/*/src/*.h",
-    "site": "npx -y http-server site -p 8000 -c-1"
+    "site": "mkdir -p site/fw && ln -sf ../../case/fm1buddy-case.scad ../../case/fm1buddy-stand.scad site/fw/ && npx -y http-server site -p 8000 -c-1"
   }
 }

@@ -129,6 +129,62 @@ FM-1 ───────┘                 │
               <p class="note maker-status"></p>
             </div>
           </div>
+          <h2>A stand</h2>
+          <div class="case" id="stand">
+            <div class="case-view">
+              <img src="case/stand.png" alt="The stand: the FM-1 and fm1buddy side by side in one flat slab" width="450" height="350" loading="lazy" />
+              <canvas hidden aria-label="The stand in 3D: drag to turn it"></canvas>
+            </div>
+            <div>
+              <p>The FM-1 and fm1buddy side by side, sunk flush into one low slab, so the top is one face. No case: the board sits on posts in the stand, under a top plate with a window just bigger than its screen, the glass flush with the top. Along the back, under flush covers, a channel for the cables: the FM-1's ports open into it, and fm1buddy's OTG adapter reaches it from the board's USB-C end, so the cable between them lies in there, and holes in the back let the charger's and the audio cable out. Lift the FM-1's cover for its power switch, and fm1buddy's plate for the adapter and the SD card; holes underneath push the FM-1, and the board with its plate, up and out.</p>
+              <p>Print it flat side down, without supports (PLA or PETG), in two parts that slide together on dovetails (each fits a 180 mm bed), or in one piece on a big enough bed. 4 rubber feet (8 mm) go underneath each part. The covers and the plate print top side down.</p>
+              <p>Pick the plugs you'll use in the FM-1 (its USB-C and audio): the smaller they are, the slimmer the strip along the back. Right-angle ones turn flat against the FM-1; the flat kind needs the least, like <a href="https://www.amazon.com/dp/B0DBVZGNZH">this flat USB-C cable</a> (a thin head at each end: its other end needs a USB-C socket on your hub or adapter). Ordinary straight plugs stick out the most. The audio plug has to be that kind too. Then the OTG adapter in fm1buddy: most are straight.</p>
+              <div class="board-switch stand-board" role="radiogroup" aria-label="the board's screen">
+                <button type="button" role="radio" aria-checked="true" data-board="s3">2.8"</button>
+                <button type="button" role="radio" aria-checked="false" data-board="s3-35">3.5"</button>
+                <button type="button" role="radio" aria-checked="false" data-board="s3-4">4"</button>
+              </div>
+              <div class="board-switch stand-side" role="radiogroup" aria-label="which side fm1buddy is on">
+                <button type="button" role="radio" aria-checked="false" data-side="left">Left</button>
+                <button type="button" role="radio" aria-checked="true" data-side="right">Right</button>
+              </div>
+              <div class="board-switch stand-screen" role="radiogroup" aria-label="which way its screen is">
+                <button type="button" role="radio" aria-checked="true" data-screen="portrait">Portrait</button>
+                <button type="button" role="radio" aria-checked="false" data-screen="landscape">Landscape</button>
+              </div>
+              <div class="board-switch stand-plug" role="radiogroup" aria-label="the plugs in the channel">
+                <button type="button" role="radio" aria-checked="false" data-plug="straight">Straight plugs</button>
+                <button type="button" role="radio" aria-checked="true" data-plug="right-angle">Right-angle</button>
+                <button type="button" role="radio" aria-checked="false" data-plug="flat">Flat</button>
+              </div>
+              <div class="board-switch stand-adapter" role="radiogroup" aria-label="fm1buddy's OTG adapter">
+                <button type="button" role="radio" aria-checked="true" data-adapter="straight">Straight adapter</button>
+                <button type="button" role="radio" aria-checked="false" data-adapter="right-angle">Right-angle</button>
+              </div>
+              <p>For a USB hub too (for more controllers), give its bare board's size, sockets and all: it goes in a bay behind the channel, and the stand gets that much deeper. Its sockets face out a slot in the back, or into the channel under the cover (that needs straight plugs' room in front of them, and the cables go out the holes in the back). Its own cable goes through the channel to the OTG adapter, and the FM-1 plugs into it; to recover the FM-1, move its plug from the hub to the adapter, under the same cover.</p>
+              <label class="maker-switch"><input name="hub" type="checkbox" /> Room for a USB hub</label>
+              <div class="maker-size stand-hub-size" hidden>
+                <label>Length <input name="hx" type="number" min="10" max="110" step="0.5" value="70" /></label>
+                <span>&times;</span>
+                <label>Depth <input name="hy" type="number" min="5" max="80" step="0.5" value="30" /></label>
+                <span>&times;</span>
+                <label>Height <input name="hz" type="number" min="2" max="15.5" step="0.5" value="10" /></label>
+                <span>mm</span>
+              </div>
+              <div class="board-switch stand-hub-face" role="radiogroup" aria-label="where the hub's sockets face" hidden>
+                <button type="button" role="radio" aria-checked="true" data-face="back">Sockets out the back</button>
+                <button type="button" role="radio" aria-checked="false" data-face="inside">Into the channel</button>
+              </div>
+              <p class="note">Portrait needs fm1buddy's portrait mode, which isn't released yet. Not printed yet: tell us how it fits (<a href="https://github.com/konsumer/fm1buddy/issues">an issue</a>, with a photo).</p>
+              <div class="actions">
+                <a class="button stand-fm1" aria-disabled="true">FM-1's part</a>
+                <a class="button stand-dock" aria-disabled="true">fm1buddy's part</a>
+                <a class="button secondary stand-whole" aria-disabled="true">One piece</a>
+                <a class="button secondary stand-covers" aria-disabled="true">Covers</a>
+              </div>
+              <p class="note maker-status"></p>
+            </div>
+          </div>
           <h2>What it can't do</h2>
           <ul>
             <li><strong>Up to 4 USB MIDI devices on the hub:</strong> the FM-1 and 3 controllers, say.</li>

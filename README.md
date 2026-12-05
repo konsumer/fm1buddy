@@ -111,7 +111,7 @@ lib/fm1s3/    the ESP32-S3 side of hal.h: USB host (TinyUSB), the recovery key, 
 src/s3/    the CYD-S3 boards: screen, touch, and port.h (SD card, light, battery, LED)
 src/sim/   the simulator
 site/      the installer page (GitHub Pages, with the latest release)
-case/      the 3D-printed case (OpenSCAD); tools/cases.sh makes its STLs
+case/      the 3D-printed case and the FM-1 stand (OpenSCAD); tools/cases.sh makes their STLs
 loader/    the flash loader that runs in the FM-1's RAM for backups and recovery, and draws on its screen
            (m-bootloader's, MIT): loader/build.sh builds it into lib/fm1core/src/mflr_loader.h, loader/test.sh tests it
 ```

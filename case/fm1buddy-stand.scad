@@ -1,15 +1,17 @@
-// A flat desk stand for the M-VAVE FM-1 and fm1buddy, side by side: both sunk into one low slab with rounded edges,
-// flush with its top, fm1buddy in its case (portrait or landscape), so the top is one face. Along the back, under
-// flush covers, a channel for the cables: the FM-1's ports (all on its back) open into it, and fm1buddy's USB-C and
-// its OTG adapter (the power splitter) reach it, so the cable between them lies in there; holes in the back let the
-// charger's and the audio cable out. Lift the FM-1's cover off for its power switch. A hole underneath pushes the FM-1
-// up and out. Printed without supports, flat side down, in two parts that slide together on dovetails (or one, on a
-// big enough bed), and the covers:
+// A flat desk stand for the M-VAVE FM-1 and fm1buddy, side by side, sunk into one low slab with rounded edges, so the
+// top is one face. The FM-1 sits flush in its pocket; fm1buddy's board (no case) sits on posts in its own, under a top
+// plate with a window just bigger than its screen's glass, the glass flush with the top. Along the back, under flush
+// covers, a channel for the cables: the FM-1's ports (all on its back) open into it, and the board's USB-C and its
+// OTG adapter (the power splitter) reach it, so the cable between them lies in there; holes in the back let the
+// charger's and the audio cable out. Lift the FM-1's cover off for its power switch, fm1buddy's plate for the
+// adapter and the SD card. Holes underneath push the FM-1 and the board (with the plate) up and out. Printed without
+// supports, flat side down, in two parts that slide together on dovetails (or one, on a big enough bed), and the
+// covers:
 //
 //   fm1     the FM-1's part
 //   dock    fm1buddy's
-//   whole   both in one piece (about 250 to 340 mm wide)
-//   covers  the channel's two covers (top side down)
+//   whole   both in one piece (about 240 to 320 mm wide)
+//   covers  the FM-1's channel cover and fm1buddy's plate (top side down)
 //
 //   side    where fm1buddy is: "right" or "left" of the FM-1
 //   screen  "portrait" (its USB-C at the top, by the channel; the firmware's portrait mode) or "landscape" (USB-C
@@ -18,7 +20,7 @@
 //           (ordinary plugs), "right-angle" (L-shaped ones) or "flat" (the thin right-angle ones with a flat cable):
 //           the smaller the plugs, the slimmer the strip along the back
 //   adapter the OTG adapter in fm1buddy's USB-C: "straight" (most: a dongle or a short cable) or "right-angle"
-//   board   the CYD-S3: "2.8", "3.5" or "4" (and battery, as for the case: the case's own settings)
+//   board   the CYD-S3: "2.8", "3.5" or "4" (and battery: the case file's settings, its sizes too)
 //
 // openscad -D 'board="4"' -D 'side="left"' -D 'piece="dock"' -o dock.stl fm1buddy-stand.scad
 //
@@ -34,32 +36,33 @@ plug = "right-angle"; // [straight, right-angle, flat]
 adapter = "straight"; // [straight, right-angle]
 fm = [161.5, 96.5];   // the FM-1, across and front to back
 fm_t = 18;            // its body (without the knobs): measure yours, it sits flush
-fm_fit = 0.6;         // around it
+fm_fit = 0.5;         // around it
 fm_proud = 0;         // how far it stands over the top (0: flush)
 fm_depth = fm_t - fm_proud;
+glass_proud = 0;      // how far the board's glass stands over the top (0: flush)
 // how far a plug reaches out of its port, by kind: the cable channel along the back, behind the FM-1 (a longer dock
-// leaves more in front of the FM-1, to rest a hand on), and past the case's USB-C end, for the adapter in it
+// leaves more in front of the FM-1, to rest a hand on), and past the board's USB-C end, for the adapter in it
 PLUGS = [["straight", 30], ["right-angle", 16], ["flat", 11]];
 plug_i = search([plug], PLUGS)[0];
 adapter_i = search([adapter], PLUGS)[0];
 channel = PLUGS[plug_i][1];
 usb_room = PLUGS[adapter_i][1];
-channel_max = channel;
 
 /* [Shape] */
-rim = 9;       // around it all
-between = 16;  // between the FM-1 and the case (the parts' seam is in the middle)
-floor_b = 2.4; // under the pockets and the channel, at least
-round_r = 10;  // the corners
-edge = 1.5;    // the top edges' chamfer
-panel_fit = 0.25;  // around the case
-proud = 0;     // the case over the top (0: flush)
-cover_t = 3;   // the covers
-ledge = 2.5;   // what they lie on
+rim = 7;         // around it all
+between = 12;    // between the FM-1 and the board (the parts' seam is in the middle)
+floor_b = 2.4;   // under the pockets and the channel, at least
+round_r = 7;     // the corners
+edge = 1.2;      // the top edges' chamfer
+board_fit = 0.4; // around the board
+win_fit = 0.3;   // around its glass, in the plate's window
+cover_t = 2.5;   // the covers and the plate
+ledge = 2.5;     // what they lie on
 cover_fit = 0.2;
 dove_fit = 0.2;
-foot_d = 8.5;  // rubber feet under it (8 mm)
+foot_d = 8.5;    // rubber feet under it (8 mm)
 hole = [14, 9];  // the cables' holes out of the back
+adapter_w = 24;  // the adapter's way from the board's USB-C to the channel
 
 part = "none";  // (the case's: nothing of its own)
 
@@ -71,16 +74,19 @@ assert(adapter_i != [], "adapter: \"straight\" or \"right-angle\"");
 portrait = screen == "portrait";
 right = side == "right";
 
-// the case (the case's own sizes): outside, and how high
-CASE0 = [sc0.x - wall, sc0.y - wall];
-CASE = [sc1.x - sc0.x + 2 * wall, sc1.y - sc0.y + 2 * wall];
-CASE_H = floor_t + s_inner_h + lid_t;
-pocket_d = CASE_H - proud;
-H = max(fm_depth + floor_b, pocket_d + floor_b);
+// the board, from its glass's top down to its pocket's floor (under it: its tallest parts, and the battery)
+B = S3 + [2, 2] * board_fit;
+board_depth = S3_FRONT - glass_proud + PCB + s_bz;
+H = max(fm_depth, board_depth) + floor_b;
+pcb_top = H + glass_proud - S3_FRONT;
+pcb_bot = pcb_top - PCB;
+b_floor = pcb_bot - s_bz;
+usb_z = pcb_bot - S3_USB.y / 2;
+assert(S3_FRONT - glass_proud - cover_t >= clear + 0.6, "the plate is too thick for the glass");
 
-// across, from the left: the FM-1 and the dock (in landscape, the adapter's room at the case's USB-C end: its left)
+// across, from the left: the FM-1 and the dock (in landscape, the adapter's room at the board's USB-C end: its left)
 FM = [fm.x + 2 * fm_fit, fm.y + 2 * fm_fit];
-POCKET = (portrait ? [CASE.y, CASE.x] : CASE) + [2, 2] * panel_fit;
+POCKET = portrait ? [B.y, B.x] : B;
 dock_w = POCKET.x + (portrait ? 0 : usb_room);
 fm_x = right ? rim : rim + dock_w + between;
 dock_x = right ? rim + FM.x + between : rim;
@@ -88,22 +94,23 @@ seam = right ? dock_x - between / 2 : fm_x - between / 2;
 W = 2 * rim + FM.x + between + dock_w;
 case_x = dock_x + (portrait ? 0 : usb_room);
 
-// front to back: the dock's pocket from the front; the channel at the back, the FM-1 just in front of it (moved
-// back from the front only if the channel behind it would be wider than channel_max)
+// front to back: the board's pocket from the front; the channel at the back, the FM-1 just in front of it
 dock_len = POCKET.y + (portrait ? usb_room : channel);
 inner = max(dock_len, FM.y + channel);
 D = 2 * rim + inner;
 ch0 = D - rim - channel;  // the channel's front (behind the dock)
-fm_y = rim + max(0, inner - FM.y - channel_max);
+fm_y = rim + inner - FM.y - channel;
 fm_back = fm_y + FM.y;
 case_y = rim;
 
-// a point on the case (its own x, y) on the stand. Landscape: as it is. Portrait: turned a quarter, its USB-C end
-// (x = 0) at the back
-function on_case(p) = portrait ? [case_x + panel_fit + (p.y - CASE0.y), case_y + POCKET.y - panel_fit - (p.x - CASE0.x)] : [case_x + panel_fit + (p.x - CASE0.x), case_y + panel_fit + (p.y - CASE0.y)];
-USB = on_case([CASE0.x, S3_USB.x]);
-// the SD card's side (2.8", 4": the y = S3.y edge; 3.5": the other)
-SD = on_case([S3_SD, S3_SD_NEAR ? CASE0.y : CASE0.y + CASE.y]);
+// the board's own x, y on the stand. Landscape: as it is. Portrait: turned a quarter, its USB-C end (x = 0) at the
+// back
+o_board = [case_x + board_fit, portrait ? case_y + POCKET.y - board_fit : case_y + board_fit];
+function on_board(p) = portrait ? [o_board.x + p.y, o_board.y - p.x] : o_board + p;
+module board_at() {
+  translate([o_board.x, o_board.y, 0]) rotate([0, 0, portrait ? -90 : 0]) children();
+}
+USB = on_board([0, S3_USB.x]);
 
 // ---------------------------------------------------------------------------------------------- body ---
 module slab() {
@@ -117,38 +124,55 @@ module pocket(p0, size, depth, r = 3) {
   translate([p0.x, p0.y, H - depth]) linear_extrude(depth + 1) offset(r) offset(-r) square(size);
 }
 
+// the SD card's notch, by its socket (a fingernail pushes the card): the board's own x, y
+module sd_notch() {
+  sd_side() translate([S3_SD - 8, S3.y - 1]) square([16, 1 + board_fit + 3]);
+}
+
+// the adapter's way, from the board's USB-C end to the channel
+module adapter_way() {
+  if (portrait) translate([USB.x - adapter_w / 2, case_y + POCKET.y - 1]) square([adapter_w, ch0 - case_y - POCKET.y + 2]);
+  else translate([dock_x, USB.y - adapter_w / 2]) square([case_x - dock_x + 1, ch0 - USB.y + adapter_w / 2 + 1]);
+}
+
 module cuts() {
-  // the FM-1, open at the back to the channel
+  // the FM-1, open at the back to the channel, and a hole underneath to push it up by
   pocket([fm_x, fm_y], [FM.x, ch0 + channel - fm_y], fm_depth, 4);
-  // a hole underneath to push it up by
   translate([fm_x + FM.x / 2, fm_y + FM.y / 2, -1]) cylinder(d = 24, h = H);
-  // the case
-  pocket([case_x, case_y], POCKET, pocket_d, 3.2);
-  // a notch to lift it out by, at its SD card's side
-  translate([SD.x, SD.y, H - pocket_d + 2]) cylinder(r = 9, h = pocket_d);
-  // the adapter, out of its USB-C end, into the channel
-  if (portrait) translate([USB.x - 14, case_y + POCKET.y - 1, H - pocket_d]) cube([28, ch0 - case_y - POCKET.y + 2, pocket_d + 1]);
-  else translate([dock_x, USB.y - 14, H - pocket_d]) cube([usb_room + 1, ch0 - USB.y + 15, pocket_d + 1]);
-  // the channel, across the back, and the covers' recess over it
+  // the board, and a hole under it to push it up by (and the plate with it)
+  pocket([case_x, case_y], POCKET, H - b_floor, 1);
+  translate([case_x + POCKET.x / 2, case_y + POCKET.y / 2, -1]) cylinder(d = 16, h = H);
+  // BOOT and RESET, for a paperclip from underneath
+  if (button_holes) board_at() for (b = S3_BTN) translate([b.x + 0.4, b.y, -1]) cylinder(d = 2.4, h = H);
+  // the SD card, from its socket's level up
+  translate([0, 0, pcb_bot - 3]) linear_extrude(H) board_at() sd_notch();
+  // the adapter's way, down to the USB-C's plug
+  translate([0, 0, max(floor_b, usb_z - 5)]) linear_extrude(H) adapter_way();
+  // the channel, across the back, and the covers' recess over it all
   translate([rim, ch0, floor_b]) linear_extrude(H) offset(2) offset(-2) square([W - 2 * rim, channel]);
   translate([0, 0, H - cover_t]) linear_extrude(H) cover_shape();
   // holes out of the back for the cables: behind the FM-1, and behind the dock
   for (x = [fm_x + FM.x * (right ? 0.25 : 0.75), dock_x + dock_w / 2]) translate([x - hole.x / 2, D - rim - 1, floor_b]) rotate([90, 0, 0]) mirror([0, 0, 1]) linear_extrude(rim + 2) slot(hole.x, hole.y, 2);
 }
 
-// what the covers cover (with what they lie on around it): the channel, behind the FM-1, and the adapter's way to it;
-// not the FM-1 or the case, which come up to their edges
+// what the covers cover (with what they lie on around it): the channel, behind the FM-1, the adapter's way and the
+// board; not the FM-1, which comes up to its edges
 module cover_shape() {
   difference() {
     offset(ledge) union() {
       translate([rim, ch0]) square([W - 2 * rim, channel]);
       translate([fm_x, fm_back]) square([FM.x, ch0 + channel - fm_back]);
-      if (portrait) translate([USB.x - 14, case_y + POCKET.y]) square([28, ch0 - case_y - POCKET.y + 1]);
-      else translate([dock_x, USB.y - 14]) square([usb_room, ch0 - USB.y + 15]);
+      adapter_way();
+      translate([case_x, case_y]) square(POCKET);
+      board_at() sd_notch();
     }
     translate([fm_x, fm_y]) square([FM.x, FM.y]);
-    translate([case_x, case_y]) square(POCKET);
   }
+}
+
+// posts under the board, pegs in its holes
+module board_posts() {
+  board_at() translate([0, 0, b_floor - 1]) pegs(S3_HOLES, s_bz + 1, 5.4, 2.7, PCB - clear);
 }
 
 // the FM-1's back corners: what stops it (its ports are between them)
@@ -167,14 +191,15 @@ module whole() {
     feet(0, W);
   }
   stops();
+  board_posts();
 }
 
 // --------------------------------------------------------------------------------------------- parts ---
 // dovetails across the seam, from the FM-1's part into the dock's: the dock goes down onto them from above (they're
 // open underneath, closed at the top)
-dove = [8, 12, 5];  // neck, flare, how far
-dove_y = [max(fm_y, case_y) + 14, min(fm_back, ch0) - 14];
-module dovetails(f = 0, h = H - 2.5) {
+dove = [7, 10, 3.5];  // neck, flare, how far
+dove_y = [max(fm_y, case_y) + 12, min(fm_back, ch0) - 12];
+module dovetails(f = 0, h = H - cover_t - 1) {
   for (y = dove_y) translate([seam, y, -1]) mirror([right ? 0 : 1, 0, 0]) linear_extrude(h + 1 + f) polygon([[-1, -dove[0] / 2 - f], [dove[2] + f, -dove[1] / 2 - f], [dove[2] + f, dove[1] / 2 + f], [-1, dove[0] / 2 + f]]);
 }
 
@@ -208,9 +233,16 @@ module dock_part() {
   }
 }
 
-// the covers, each side of the seam (where they meet, a gap): as they lie, or (flat) top side down
+// the covers, each side of the seam (where they meet, a gap), as they lie: the FM-1's, and fm1buddy's plate, with a
+// window for the glass and posts that hold the board down at its holes
 module covers_in() {
-  for (fm_side = [true, false]) half_cover(fm_side) translate([0, 0, H - cover_t]) linear_extrude(cover_t) offset(-cover_fit) cover_shape();
+  for (fm_side = [true, false]) half_cover(fm_side) difference() {
+    union() {
+      translate([0, 0, H - cover_t]) linear_extrude(cover_t) offset(-cover_fit) cover_shape();
+      board_at() for (p = S3_HOLES) translate([p.x, p.y, pcb_top + clear]) cylinder(d = 4.6, h = H - cover_t - pcb_top - clear + eps);
+    }
+    board_at() translate([S3_GLASS[0] - win_fit, -win_fit, pcb_top]) cube([S3_GLASS[1] + 2 * win_fit, S3.y + 2 * win_fit, H]);
+  }
 }
 
 module half_cover(fm_side) {
@@ -231,10 +263,9 @@ module fm1() {
   }
 }
 
-// the case in its pocket (the case's own coordinates)
-module case_in() {
-  p = on_case([0, 0]);
-  translate([p.x, p.y, H - pocket_d + floor_t]) rotate([0, 0, portrait ? -90 : 0]) children();
+// the board in its pocket
+module board_in() {
+  board_at() translate([0, 0, b_floor]) stand_in();
 }
 
 COLOR = "#7d818b";
@@ -247,18 +278,10 @@ if (piece == "preview") {
   color(COLOR) dock_part();
   color(COLOR) covers_in();
   fm1();
-  case_in() {
-    color(BASE_COLOR) s3_base();
-    stand_in();
-    color(LID_COLOR) translate([0, 0, s_inner_h]) s3_lid();
-  }
+  board_in();
 }
 // the preview's pieces one at a time, for the installer page's 3D view
 if (piece == "view_covers") covers_in();
 if (piece == "view_fm1") fm1();
-if (piece == "view_case") case_in() {
-  s3_base();
-  translate([0, 0, s_inner_h]) s3_lid();
-}
-if (piece == "view_board") case_in() stand_in();
+if (piece == "view_board") board_in();
 echo(stand = [W, D, H], fm1_part = right ? seam : W - seam, dock = right ? W - seam : seam);

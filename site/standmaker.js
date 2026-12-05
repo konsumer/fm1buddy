@@ -11,7 +11,6 @@ const PIECES = [
   { piece: 'base', scad: 'whole', color: 0x7d818b },
   { piece: 'view_covers', color: 0x7d818b },
   { piece: 'view_fm1', color: 0x1c1c1f },
-  { piece: 'view_case', color: 0x36b37e },
   { piece: 'view_board', color: 0x26262b }
 ]
 

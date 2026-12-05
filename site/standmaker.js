@@ -11,7 +11,8 @@ const PIECES = [
   { piece: 'base', scad: 'whole', color: 0x7d818b },
   { piece: 'view_covers', color: 0x7d818b },
   { piece: 'view_fm1', color: 0x1c1c1f },
-  { piece: 'view_board', color: 0x26262b }
+  { piece: 'view_board', color: 0x26262b },
+  { piece: 'view_hub', color: 0x1f5f3a }
 ]
 
 let setBoard = () => {}
@@ -37,6 +38,11 @@ export function init() {
   let screen = 'portrait'
   let plug = 'right-angle'
   let adapter = 'straight'
+  let face = 'back'
+  // a USB hub's board, if there's one: its size
+  const hubOn = $('[name=hub]')
+  const hubSize = ['hx', 'hy', 'hz'].map((n) => $(`[name=${n}]`))
+  const hub = () => (hubOn.checked ? hubSize.map((i) => parseFloat(i.value)) : null)
   let view, timer, busy, again, started
   const urls = {}
 
@@ -44,13 +50,25 @@ export function init() {
     status.textContent = text
     status.className = `note maker-status${bad ? ' bad' : ''}`
   }
-  const defines = () => ({ board: `"${SIZES[board]}"`, side: `"${side}"`, screen: `"${screen}"`, plug: `"${plug}"`, adapter: `"${adapter}"` })
-  const name = (part) => `fm1buddy-stand-${board}-${screen}-${side}-${plug}-${adapter}-${part}.stl`
+  const defines = () => ({
+    board: `"${SIZES[board]}"`,
+    side: `"${side}"`,
+    screen: `"${screen}"`,
+    plug: `"${plug}"`,
+    adapter: `"${adapter}"`,
+    hub: `[${hub() || [0, 0, 0]}]`,
+    hub_face: `"${face}"`
+  })
+  const name = (part) => `fm1buddy-stand-${board}-${screen}-${side}-${plug}-${adapter}${hub() ? `-hub-${hub().join('x')}-${face}` : ''}-${part}.stl`
 
   // the view of the stand as picked
   const make = async () => {
     if (busy) {
       again = true
+      return
+    }
+    if (hub() && !hub().every((v) => v > 0)) {
+      say('Fill in the hub’s length, depth and height.', true)
       return
     }
     busy = true
@@ -67,6 +85,10 @@ export function init() {
     try {
       view ||= await viewer(canvas)
       for (const p of PIECES) {
+        if (p.piece === 'view_hub' && !hub()) {
+          view.set(p.piece, null)
+          continue
+        }
         const stl = await render({ ...defines(), piece: `"${p.scad || p.piece}"` }, FILE).catch((e) => {
           if (p.piece === 'base') {
             throw e
@@ -87,7 +109,9 @@ export function init() {
       }
       say('Drag it to turn it.')
     } catch (e) {
-      say(`It didn’t work: ${e.message}`, true)
+      // (OpenSCAD's own words for a hub that doesn't fit: "the hub is too long: up to ... mm")
+      const why = /the hub is too \w+: up to [\d.]+ mm/.exec(e.message)
+      say(why ? `${why[0][0].toUpperCase()}${why[0].slice(1)}.` : `It didn’t work: ${e.message}`, true)
     } finally {
       busy = false
       if (again) {
@@ -157,6 +181,16 @@ export function init() {
   radios('.stand-adapter', 'adapter', (v) => {
     adapter = v
   })
+  radios('.stand-hub-face', 'face', (v) => {
+    face = v
+  })
+  hubOn.onchange = () => {
+    $('.stand-hub-size').hidden = $('.stand-hub-face').hidden = !hubOn.checked
+    changed()
+  }
+  for (const i of hubSize) {
+    i.oninput = changed
+  }
   setBoard = (id) => {
     if (SIZES[id] && id !== board) {
       pickBoard(id)

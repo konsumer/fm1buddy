@@ -161,6 +161,20 @@ FM-1 ───────┘                 │
                 <button type="button" role="radio" aria-checked="true" data-adapter="straight">Straight adapter</button>
                 <button type="button" role="radio" aria-checked="false" data-adapter="right-angle">Right-angle</button>
               </div>
+              <p>For a USB hub too (for more controllers), give its bare board's size, sockets and all: it goes in a bay behind the channel, and the stand gets that much deeper. Its sockets face out a slot in the back, or into the channel under the cover (that needs straight plugs' room in front of them, and the cables go out the holes in the back). Its own cable goes through the channel to the OTG adapter, and the FM-1 plugs into it; to recover the FM-1, move its plug from the hub to the adapter, under the same cover.</p>
+              <label class="maker-switch"><input name="hub" type="checkbox" /> Room for a USB hub</label>
+              <div class="maker-size stand-hub-size" hidden>
+                <label>Length <input name="hx" type="number" min="10" max="110" step="0.5" value="70" /></label>
+                <span>&times;</span>
+                <label>Depth <input name="hy" type="number" min="5" max="80" step="0.5" value="30" /></label>
+                <span>&times;</span>
+                <label>Height <input name="hz" type="number" min="2" max="15.5" step="0.5" value="10" /></label>
+                <span>mm</span>
+              </div>
+              <div class="board-switch stand-hub-face" role="radiogroup" aria-label="where the hub's sockets face" hidden>
+                <button type="button" role="radio" aria-checked="true" data-face="back">Sockets out the back</button>
+                <button type="button" role="radio" aria-checked="false" data-face="inside">Into the channel</button>
+              </div>
               <p class="note">Portrait needs fm1buddy's portrait mode, which isn't released yet. Not printed yet: tell us how it fits (<a href="https://github.com/konsumer/fm1buddy/issues">an issue</a>, with a photo).</p>
               <div class="actions">
                 <a class="button stand-fm1" aria-disabled="true">FM-1's part</a>

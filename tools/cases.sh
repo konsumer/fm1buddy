@@ -1,7 +1,7 @@
 #!/bin/sh
 # The case as STLs, in build/case/: fm1buddy-case-BOARD[-battery]-PART.stl (BOARD: s3 for the 2.8", s3-35, s3-4),
-# and the stand: fm1buddy-stand-BOARD-SCREEN-SIDE-PART.stl (SCREEN: portrait, landscape; SIDE: right, left; PART: fm1,
-# dock, whole).
+# and the stand: fm1buddy-stand-BOARD-SCREEN-SIDE-PLUG-PART.stl (SCREEN: portrait, landscape; SIDE: right, left;
+# PLUG: straight, right-angle, flat; PART: fm1, dock, whole, covers).
 # With --png, also the pictures the installer page shows (site/case/BOARD.png, background made transparent by
 # png_key.py, and site/case/stand.png; kept in git: rendering pictures needs a screen, which CI hasn't)
 #   tools/cases.sh            needs openscad (a 2025+ snapshot renders in seconds), or:
@@ -34,9 +34,12 @@ for board in 2.8 3.5 4; do
   fi
   for screen in portrait landscape; do
     for side in right left; do
-      for part in fm1 dock whole covers; do
-        openscad $backend -q -D "board=\"$board\"" -D "screen=\"$screen\"" -D "side=\"$side\"" -D "piece=\"$part\"" \
-          --export-format=binstl -o "$out/fm1buddy-stand-$id-$screen-$side-$part.stl" case/fm1buddy-stand.scad
+      for plug in straight right-angle flat; do
+        for part in fm1 dock whole covers; do
+          openscad $backend -q -D "board=\"$board\"" -D "screen=\"$screen\"" -D "side=\"$side\"" -D "plug=\"$plug\"" \
+            -D "piece=\"$part\"" --export-format=binstl -o "$out/fm1buddy-stand-$id-$screen-$side-$plug-$part.stl" \
+            case/fm1buddy-stand.scad
+        done
       done
       echo "stand $id $screen $side"
     done

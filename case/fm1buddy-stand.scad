@@ -14,6 +14,9 @@
 //   side    where fm1buddy is: "right" or "left" of the FM-1
 //   screen  "portrait" (its USB-C at the top, by the channel; the firmware's portrait mode) or "landscape" (USB-C
 //           toward the FM-1, or the outside on the left)
+//   plug    the plugs in the channel (the FM-1's USB-C and audio, fm1buddy's splitter), which sets how deep it is:
+//           "straight" (ordinary plugs), "right-angle" (L-shaped ones) or "flat" (the thin right-angle ones with a flat
+//           cable): the smaller the plugs, the slimmer the strip along the back
 //   board   the CYD-S3: "2.8", "3.5" or "4" (and battery, as for the case: the case's own settings)
 //
 // openscad -D 'board="4"' -D 'side="left"' -D 'piece="dock"' -o dock.stl fm1buddy-stand.scad
@@ -26,14 +29,19 @@ include <fm1buddy-case.scad>
 piece = "preview";    // [preview, fm1, dock, whole, covers]
 side = "right";       // [right, left]
 screen = "portrait";  // [portrait, landscape]
+plug = "right-angle"; // [straight, right-angle, flat]
 fm = [161.5, 96.5];   // the FM-1, across and front to back
 fm_t = 18;            // its body (without the knobs): measure yours, it sits flush
 fm_fit = 0.6;         // around it
 fm_proud = 0;         // how far it stands over the top (0: flush)
 fm_depth = fm_t - fm_proud;
-usb_room = 30;        // past the case's USB-C end, for the OTG adapter in it (straight; a right-angle one needs less)
-channel = 18;         // the cable channel along the back (behind the FM-1: up to channel_max)
-channel_max = 30;
+// how far a plug reaches out of its port, by kind: past the case's USB-C end (the splitter in it), and the cable
+// channel along the back, behind the FM-1 (a longer dock leaves more in front of the FM-1, to rest a hand on)
+PLUGS = [["straight", 30, 30], ["right-angle", 16, 16], ["flat", 11, 11]];
+plug_i = search([plug], PLUGS)[0];
+usb_room = PLUGS[plug_i][1];
+channel = PLUGS[plug_i][2];
+channel_max = channel;
 
 /* [Shape] */
 rim = 9;       // around it all
@@ -55,6 +63,7 @@ part = "none";  // (the case's: nothing of its own)
 // -------------------------------------------------------------------------------------------- sizes ---
 assert(side == "right" || side == "left", "side: \"right\" or \"left\"");
 assert(screen == "portrait" || screen == "landscape", "screen: \"portrait\" or \"landscape\"");
+assert(plug_i != [], "plug: \"straight\", \"right-angle\" or \"flat\"");
 portrait = screen == "portrait";
 right = side == "right";
 

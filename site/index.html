@@ -138,6 +138,7 @@ FM-1 ───────┘                 │
             <div>
               <p>The FM-1 and fm1buddy (in its case) side by side, sunk flush into one low slab, so the top is one face. Along the back, under flush covers, a channel for the cables: the FM-1's ports open into it, and fm1buddy's OTG adapter reaches it from the case's USB-C end, so the cable between them lies in there, and holes in the back let the charger's and the audio cable out. Lift the FM-1's cover for its power switch; a hole underneath pushes the FM-1 up and out.</p>
               <p>Print it flat side down, without supports (PLA or PETG), in two parts that slide together on dovetails (each fits a 220 mm bed), or in one piece on a big enough bed. 4 rubber feet (8 mm) go underneath each part. The covers print top side down.</p>
+              <p>Pick the plugs you'll use in the channel (the FM-1's USB-C and audio, fm1buddy's splitter): the smaller they are, the slimmer the strip along the back. Right-angle ones turn flat against the FM-1; the flat kind (a thin head and a flat cable) needs the least. Ordinary straight plugs stick out the most.</p>
               <div class="board-switch stand-board" role="radiogroup" aria-label="the board's screen">
                 <button type="button" role="radio" aria-checked="true" data-board="s3">2.8"</button>
                 <button type="button" role="radio" aria-checked="false" data-board="s3-35">3.5"</button>
@@ -150,6 +151,11 @@ FM-1 ───────┘                 │
               <div class="board-switch stand-screen" role="radiogroup" aria-label="which way its screen is">
                 <button type="button" role="radio" aria-checked="true" data-screen="portrait">Portrait</button>
                 <button type="button" role="radio" aria-checked="false" data-screen="landscape">Landscape</button>
+              </div>
+              <div class="board-switch stand-plug" role="radiogroup" aria-label="the plugs in the channel">
+                <button type="button" role="radio" aria-checked="false" data-plug="straight">Straight plugs</button>
+                <button type="button" role="radio" aria-checked="true" data-plug="right-angle">Right-angle</button>
+                <button type="button" role="radio" aria-checked="false" data-plug="flat">Flat</button>
               </div>
               <p class="note">Portrait needs fm1buddy's portrait mode, which isn't released yet. Not printed yet: tell us how it fits (<a href="https://github.com/konsumer/fm1buddy/issues">an issue</a>, with a photo).</p>
               <div class="actions">

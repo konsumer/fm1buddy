@@ -36,6 +36,7 @@ export function init() {
   let board = 's3'
   let side = 'right'
   let screen = 'portrait'
+  let plug = 'right-angle'
   let view, timer, busy, again, started
   const urls = {}
 
@@ -43,8 +44,8 @@ export function init() {
     status.textContent = text
     status.className = `note maker-status${bad ? ' bad' : ''}`
   }
-  const defines = () => ({ board: `"${SIZES[board]}"`, side: `"${side}"`, screen: `"${screen}"` })
-  const name = (part) => `fm1buddy-stand-${board}-${screen}-${side}-${part}.stl`
+  const defines = () => ({ board: `"${SIZES[board]}"`, side: `"${side}"`, screen: `"${screen}"`, plug: `"${plug}"` })
+  const name = (part) => `fm1buddy-stand-${board}-${screen}-${side}-${plug}-${part}.stl`
 
   // the view of the stand as picked
   const make = async () => {
@@ -149,6 +150,9 @@ export function init() {
   })
   radios('.stand-screen', 'screen', (v) => {
     screen = v
+  })
+  radios('.stand-plug', 'plug', (v) => {
+    plug = v
   })
   setBoard = (id) => {
     if (SIZES[id] && id !== board) {

@@ -10,8 +10,8 @@
 
 // the screen, in pixels: its long and short sides, 320 and 240 on the 2.8" board (the 4" one's build sets 480 and 320:
 // platformio.ini). It's landscape, or portrait (hal::portrait, set before the screen starts: hal::portraitLoad), turned
-// a quarter so the side that's on the left in landscape is at the top (the board's USB-C end). A board whose screen
-// can't turn sets NO_PORTRAIT
+// a quarter: the panel its own way up (on the 4", its USB-C end at the bottom). A board whose screen can't turn sets
+// NO_PORTRAIT
 #ifndef SCREEN_LONG
 #define SCREEN_LONG 320
 #endif

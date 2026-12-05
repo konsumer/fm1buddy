@@ -754,7 +754,7 @@ static void sleepPage(lv_obj_t* page) {
 }
 
 // ----------------------------------------------------------------------------------------------- screen ---
-// landscape, or portrait (turned a quarter, the USB-C end at the top: for the flat stand). The screen starts that way,
+// landscape, or portrait (the panel its own way up). The screen starts that way,
 // so a change restarts it
 static void screenPicked(lv_event_t* e) {
   bool on = lv_event_get_user_data(e) != 0;
@@ -782,8 +782,7 @@ static void screenPage(lv_obj_t* page) {
     }
   }
   lv_obj_t* l = label(body,
-                      "Portrait is the screen turned a quarter, its USB-C end at the top, as it sits in the flat "
-                      "stand. It restarts to turn.",
+                      "It restarts to turn.",
                       &lv_font_montserrat_12, t.dim);
   lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(l, LV_PCT(100));

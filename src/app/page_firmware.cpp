@@ -1001,8 +1001,9 @@ static void detailPage(lv_obj_t* page) {
   }
 
   // what to do with it
-  actions = box(page, LV_FLEX_FLOW_ROW);
+  actions = box(page, hal::portrait ? LV_FLEX_FLOW_ROW_WRAP : LV_FLEX_FLOW_ROW);  // (two rows in portrait)
   lv_obj_set_style_pad_column(actions, 6, 0);
+  lv_obj_set_style_pad_row(actions, 6, 0);
   if (source == HUB && !sel.onSd) {
     lv_obj_t* b = button(actions, LV_SYMBOL_DOWNLOAD "  Save to SD", save);
     lv_obj_set_flex_grow(b, 1);
@@ -1067,7 +1068,11 @@ static void detailPage(lv_obj_t* page) {
   lv_obj_t* inst = button(actions, why ? why : id->ota() ? "Finish install"
                                                          : "Install",
                           why ? 0 : install);
-  lv_obj_set_flex_grow(inst, 1);
+  if (hal::portrait) {
+    lv_obj_set_width(inst, LV_PCT(100));  // (a row of its own)
+  } else {
+    lv_obj_set_flex_grow(inst, 1);
+  }
   if (why) {
     lv_obj_add_state(inst, LV_STATE_DISABLED);
   } else {

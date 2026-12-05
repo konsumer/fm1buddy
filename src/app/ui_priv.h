@@ -10,8 +10,11 @@
 #include "sounds.h"
 #include "themes.h"
 
+// the tabs and the status: a rail down the left in landscape, a bar along the bottom in portrait
 #define RAIL_W 48
-#define PAGE_W (SCREEN_W - RAIL_W)
+#define TABS_H 48
+#define PAGE_W (hal::portrait ? SCREEN_W : SCREEN_W - RAIL_W)
+#define PAGE_H (hal::portrait ? SCREEN_H - TABS_H : SCREEN_H)
 #define HEAD_H 34
 #define ROW_H 44
 

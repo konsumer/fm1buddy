@@ -114,8 +114,8 @@ void display::sleep() {
 // The Freenove FNK0104N's panel: an ST77922, 320x480 portrait. LVGL draws landscape and this turns each area a quarter
 // turn on its way to the panel: the panel's own axis swap is not reliable on these panels, so MADCTL stays portrait
 // (0x00).
-#define NATIVE_W SCREEN_H  // the panel's own picture: 320x480, portrait
-#define NATIVE_H SCREEN_W
+#define NATIVE_W SCREEN_SHORT  // the panel's own picture: 320x480, portrait (as the screen is in portrait)
+#define NATIVE_H SCREEN_LONG
 
 // The panel's settings, as Freenove's own driver (ST77922.cpp) has them: 56 commands, and the vendor's 20 ms after the
 // last (TEON). The ones a driver has to add itself — invert, colour format, MADCTL, sleep out, display on — are in
@@ -208,6 +208,21 @@ static void rounder(lv_event_t* e) {
 static void flush(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
   const int w = lv_area_get_width(a);
   const uint16_t* src = (const uint16_t*)px;
+  if (hal::portrait) {  // the panel's own way up: as it is
+    const int rows = CHUNK / 2 / w;
+    for (int y = a->y1; y <= a->y2; y += rows) {
+      const int last = y + rows - 1 < a->y2 ? y + rows - 1 : a->y2;
+      const size_t n = (size_t)(last - y + 1) * w;
+      const uint16_t* row = src + (size_t)(y - a->y1) * w;
+      for (size_t i = 0; i < n; i++) {
+        bounce[i] = (uint16_t)(row[i] >> 8 | row[i] << 8);  // the panel takes each pixel's high byte first
+      }
+      window(a->x1, y, a->x2, last);
+      push(bounce, n * 2, 0x3C);
+    }
+    lv_display_flush_ready(d);
+    return;
+  }
   lv_area_t n = *a;
   lv_display_rotate_area(d, &n);  // the panel's own pixels: portrait
   const int nw = lv_area_get_width(&n), rows = CHUNK / 2 / nw;
@@ -216,8 +231,8 @@ static void flush(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
     uint16_t* dst = bounce;
     for (int yn = y; yn <= last; yn++) {
       for (int xn = n.x1; xn <= n.x2; xn++) {
-        // the panel's (xn, yn) is the screen's (yn, SCREEN_H - 1 - xn): a quarter turn (LV_DISPLAY_ROTATION_270)
-        const uint16_t c = src[(SCREEN_H - 1 - xn - a->y1) * w + (yn - a->x1)];
+        // the panel's (xn, yn) is the screen's (yn, SCREEN_SHORT - 1 - xn): a quarter turn (LV_DISPLAY_ROTATION_270)
+        const uint16_t c = src[(SCREEN_SHORT - 1 - xn - a->y1) * w + (yn - a->x1)];
         *dst++ = (uint16_t)(c >> 8 | c << 8);  // the panel takes each pixel's high byte first
       }
     }
@@ -233,7 +248,9 @@ lv_display_t* display::begin() {
   panelInit();
 
   lv_display_t* disp = lv_display_create(NATIVE_W, NATIVE_H);
-  lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_270);
+  if (!hal::portrait) {
+    lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_270);
+  }
   buffers(disp, NATIVE_W, NATIVE_H);
   lv_display_set_flush_cb(disp, flush);
   lv_display_add_event_cb(disp, rounder, LV_EVENT_INVALIDATE_AREA, nullptr);
@@ -241,16 +258,16 @@ lv_display_t* display::begin() {
 }
 
 bool display::rotated() {
-  return true;
+  return !hal::portrait;
 }
 
 void display::toScreen(int px, int py, int& x, int& y) {
   x = py;
-  y = SCREEN_H - 1 - px;  // (the quarter turn LVGL makes of the panel's picture: LV_DISPLAY_ROTATION_270)
+  y = SCREEN_SHORT - 1 - px;  // (the quarter turn LVGL makes of the panel's picture: LV_DISPLAY_ROTATION_270)
 }
 
 void display::fromScreen(int x, int y, int& px, int& py) {
-  px = SCREEN_H - 1 - y;
+  px = SCREEN_SHORT - 1 - y;
   py = x;
 }
 
@@ -426,8 +443,8 @@ static void flush(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
 
 lv_display_t* display::begin() {
   tft.init();
-  hal::backlight(0);   // (TFT_eSPI lit it: dark until the app's frame is drawn, ui::frame)
-  tft.setRotation(1);  // (the panel is portrait: a quarter turn, in the screen's controller)
+  hal::backlight(0);                       // (TFT_eSPI lit it: dark until the app's frame is drawn, ui::frame)
+  tft.setRotation(hal::portrait ? 0 : 1);  // (the panel is portrait: in landscape, a quarter turn, in the screen's controller)
   lv_display_t* disp = lv_display_create(SCREEN_W, SCREEN_H);
   const size_t n = 320 * 40 * 2;  // a buffer of 12 KB (about 40 rows of the 2.8", 27 of the 4"), as internal RAM has
   void* a = heap_caps_malloc(n, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
@@ -448,11 +465,11 @@ bool display::rotated() {
 
 void display::toScreen(int px, int py, int& x, int& y) {
   x = py;
-  y = SCREEN_H - 1 - px;  // (the panel is portrait: turned as the screen is, tft.setRotation(1))
+  y = SCREEN_SHORT - 1 - px;  // (the panel is portrait: turned as the screen is, tft.setRotation(1))
 }
 
 void display::fromScreen(int x, int y, int& px, int& py) {
-  px = SCREEN_H - 1 - y;
+  px = SCREEN_SHORT - 1 - y;
   py = x;
 }
 

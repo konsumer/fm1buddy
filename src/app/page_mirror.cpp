@@ -7,9 +7,10 @@
 using namespace ui;
 
 #define FRAME_MS 20
-// the FM-1's screen as tall as ours, centered
-#define SIDE SCREEN_H
+// the FM-1's screen as big as ours is across its short side, centered (with a margin beside it, or in portrait over it)
+#define SIDE SCREEN_SHORT
 #define LEFT ((SCREEN_W - SIDE) / 2)
+#define TOP ((SCREEN_H - SIDE) / 2)
 
 static lv_obj_t* img;
 static lv_obj_t* waiting;
@@ -111,7 +112,7 @@ void ui::mirrorPage(lv_obj_t* page) {
   dsc.data = (const uint8_t*)(SIDE != MIRROR_SIZE ? scaled : mirror::pixels());
   dsc.data_size = SIDE * SIDE * 2;
   img = lv_image_create(box);
-  lv_obj_set_pos(img, LEFT, 0);
+  lv_obj_set_pos(img, LEFT, TOP);
   lv_obj_set_size(img, SIDE, SIDE);
   if (dsc.data) {
     lv_image_set_src(img, &dsc);
@@ -119,16 +120,21 @@ void ui::mirrorPage(lv_obj_t* page) {
   lv_obj_add_event_cb(img, gone, LV_EVENT_DELETE, 0);
 
   waiting = label(box, devText("Waiting for the FM-1's screen.\n\nIt needs a Big Screen firmware\n"
-                                "(the Hub's bigscreen tag).")
-                            .c_str(),
+                               "(the Hub's bigscreen tag).")
+                           .c_str(),
                   &lv_font_montserrat_14, t.dim);
   lv_obj_set_width(waiting, SIDE - 4);
   lv_obj_set_style_text_align(waiting, LV_TEXT_ALIGN_CENTER, 0);
   lv_obj_align(waiting, LV_ALIGN_CENTER, 0, 0);
 
   lv_obj_t* back = button(box, LV_SYMBOL_LEFT, [](lv_event_t*) { go(SOUNDS, soundsPage); });
-  lv_obj_set_size(back, LEFT > 40 ? 40 : LEFT - 4, 30);
-  lv_obj_set_pos(back, 2, 4);
+  if (hal::portrait) {
+    lv_obj_set_size(back, 40, TOP > 34 ? 30 : TOP - 4);
+    lv_obj_set_pos(back, 4, 2);
+  } else {
+    lv_obj_set_size(back, LEFT > 40 ? 40 : LEFT - 4, 30);
+    lv_obj_set_pos(back, 2, 4);
+  }
 
   if (frames) {
     lv_timer_delete(frames);

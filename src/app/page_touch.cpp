@@ -348,15 +348,16 @@ void ui::touchPage(lv_obj_t* page) {
   lv_obj_set_style_pad_column(bar, 4, 0);
   lv_obj_set_style_bg_color(bar, color(t.panel), 0);
   lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+  const bool narrow = hal::portrait;  // (all of it in 240 px)
   lv_obj_t* back = button(bar, LV_SYMBOL_LEFT, [](lv_event_t*) { go(MIDI, midiPage); });
-  lv_obj_set_size(back, 36, 26);
+  lv_obj_set_size(back, narrow ? 30 : 36, 26);
   static const char* modes[] = {"X/Y", "Pads", ""};
   lv_obj_t* m = lv_buttonmatrix_create(bar);
   lv_buttonmatrix_set_map(m, modes);
   lv_buttonmatrix_set_button_ctrl_all(m, LV_BUTTONMATRIX_CTRL_CHECKABLE);
   lv_buttonmatrix_set_one_checked(m, true);
   lv_buttonmatrix_set_button_ctrl(m, cfg.mode % 2, LV_BUTTONMATRIX_CTRL_CHECKED);
-  lv_obj_set_size(m, 120, 28);
+  lv_obj_set_size(m, narrow ? 84 : 120, 28);
   lv_obj_set_style_pad_all(m, 1, 0);
   lv_obj_set_style_border_width(m, 0, 0);
   lv_obj_add_event_cb(m, pickMode, LV_EVENT_VALUE_CHANGED, 0);
@@ -364,10 +365,14 @@ void ui::touchPage(lv_obj_t* page) {
   lv_obj_set_flex_grow(gap, 1);
   lv_obj_set_flex_align(gap, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   if (!midi::routing) {
-    lv_obj_t* r = button(gap, "Routing off", routingOn);
+    lv_obj_t* r = button(gap, narrow ? "Routing" LV_SYMBOL_CLOSE : "Routing off", routingOn);
     lv_obj_set_height(r, 26);
     lv_obj_set_style_text_color(r, color(t.knob[1]), 0);
     lv_obj_set_style_pad_ver(r, 2, 0);
+    if (narrow) {
+      lv_obj_set_style_pad_hor(r, 4, 0);
+      lv_obj_set_style_text_font(r, &lv_font_montserrat_12, 0);
+    }
   } else {
     // the channel, to change quickly (the mapping can send each one somewhere else)
     std::string chans;
@@ -384,7 +389,7 @@ void ui::touchPage(lv_obj_t* page) {
     lv_obj_add_event_cb(chPick, pickChannel, LV_EVENT_VALUE_CHANGED, 0);
   }
   lv_obj_t* gear = button(bar, LV_SYMBOL_SETTINGS, [](lv_event_t*) { go(touchSetupPage); });
-  lv_obj_set_size(gear, 36, 26);
+  lv_obj_set_size(gear, narrow ? 30 : 36, 26);
 
   // the surface
   surface = lv_obj_create(page);

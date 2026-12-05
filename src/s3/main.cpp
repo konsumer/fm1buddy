@@ -17,8 +17,9 @@
 #include "touch.h"
 #include "ui.h"
 
-#define W SCREEN_W
-#define H SCREEN_H
+// the panel's readings and their calibration are landscape's (display::toScreen): the screen's pixels in portrait after
+#define W SCREEN_LONG
+#define H SCREEN_SHORT
 
 // a tap from the serial console, until then; or a drag, from (tapX, tapY) to (toX, toY) over 300 ms from dragAt
 static int16_t tapX, tapY, toX, toY;
@@ -91,9 +92,12 @@ static int readPanel(hal::Finger* out) {
       x = stretch(x, cal.x0, cal.x1, W);
       y = stretch(y, cal.y0, cal.y1, H);
     }
+    x = constrain(x, 0, W - 1);
+    y = constrain(y, 0, H - 1);
+    hal::fromLandscape(x, y);
     hal::Finger& f = out[i];
-    f.x = (int16_t)constrain(x, 0, W - 1);
-    f.y = (int16_t)constrain(y, 0, H - 1);
+    f.x = (int16_t)x;
+    f.y = (int16_t)y;
     f.id = p[i].id;
     f.weight = p[i].weight;
     f.area = p[i].area;
@@ -225,6 +229,7 @@ void setup() {
   Serial.begin(115200);
   // the screen first, and the app's frame on it (ui::frame): then the rest
   hal::log("boot: screen at %u ms", (unsigned)millis());
+  hal::portrait = hal::portraitSaved();
   touch::begin();
   lv_init();
   lv_tick_set_cb(tick);
@@ -327,9 +332,9 @@ static void console() {
     } else if (!strcmp(line, "shot")) {
       lv_draw_buf_t* d = lv_snapshot_take(lv_screen_active(), LV_COLOR_FORMAT_RGB565);
       if (d) {
-        Serial.printf("SHOT %d %d\n", W, H);
-        for (int r = 0; r < H; r++) {
-          Serial.write(d->data + r * d->header.stride, W * 2);
+        Serial.printf("SHOT %d %d\n", SCREEN_W, SCREEN_H);
+        for (int r = 0; r < SCREEN_H; r++) {
+          Serial.write(d->data + r * d->header.stride, SCREEN_W * 2);
         }
         Serial.flush();
         lv_draw_buf_destroy(d);

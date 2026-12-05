@@ -34,7 +34,7 @@ for board in 2.8 3.5 4; do
   fi
   for screen in portrait landscape; do
     for side in right left; do
-      for part in fm1 dock whole; do
+      for part in fm1 dock whole covers; do
         openscad $backend -q -D "board=\"$board\"" -D "screen=\"$screen\"" -D "side=\"$side\"" -D "piece=\"$part\"" \
           --export-format=binstl -o "$out/fm1buddy-stand-$id-$screen-$side-$part.stl" case/fm1buddy-stand.scad
       done

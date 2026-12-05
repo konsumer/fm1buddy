@@ -9,6 +9,7 @@ const SIZES = { s3: '2.8', 's3-35': '3.5', 's3-4': '4' }
 // the pieces of the view, and their colors (the installer page's)
 const PIECES = [
   { piece: 'base', scad: 'whole', color: 0x7d818b },
+  { piece: 'view_covers', color: 0x7d818b },
   { piece: 'view_fm1', color: 0x1c1c1f },
   { piece: 'view_case', color: 0x36b37e },
   { piece: 'view_board', color: 0x26262b }
@@ -30,8 +31,8 @@ export function init() {
   const status = $('.maker-status')
   const canvas = $('canvas')
   const still = $('.case-view img')
-  // the parts to download (the whole stand in one piece too): each made when it's asked for
-  const links = { fm1: $('.stand-fm1'), dock: $('.stand-dock'), whole: $('.stand-whole') }
+  // the parts to download (the whole stand in one piece too, and the channel's covers): each made when it's asked for
+  const links = { fm1: $('.stand-fm1'), dock: $('.stand-dock'), whole: $('.stand-whole'), covers: $('.stand-covers') }
   let board = 's3'
   let side = 'right'
   let screen = 'portrait'

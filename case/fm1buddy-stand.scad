@@ -1,12 +1,15 @@
-// A flat desk stand for the M-VAVE FM-1 and fm1buddy, side by side: both sit in pockets in one low slab with rounded
-// edges, fm1buddy in its case (portrait or landscape). Along the back, a channel for the cables: the FM-1's ports
-// (all on its back) open into it, and fm1buddy's USB-C and its OTG adapter (the power splitter) reach it, so the
-// cable between them lies in there; notches in the back let the charger's and the audio cable out. Printed without
-// supports, flat side down, in two parts that slide together on dovetails (or one, on a big enough bed):
+// A flat desk stand for the M-VAVE FM-1 and fm1buddy, side by side: both sunk into one low slab with rounded edges,
+// flush with its top, fm1buddy in its case (portrait or landscape), so the top is one face. Along the back, under
+// flush covers, a channel for the cables: the FM-1's ports (all on its back) open into it, and fm1buddy's USB-C and
+// its OTG adapter (the power splitter) reach it, so the cable between them lies in there; holes in the back let the
+// charger's and the audio cable out. Lift the FM-1's cover off for its power switch. A hole underneath pushes the FM-1
+// up and out. Printed without supports, flat side down, in two parts that slide together on dovetails (or one, on a
+// big enough bed), and the covers:
 //
-//   fm1    the FM-1's part
-//   dock   fm1buddy's
-//   whole  both in one piece (about 250 to 300 mm wide)
+//   fm1     the FM-1's part
+//   dock    fm1buddy's
+//   whole   both in one piece (about 250 to 340 mm wide)
+//   covers  the channel's two covers (top side down)
 //
 //   side    where fm1buddy is: "right" or "left" of the FM-1
 //   screen  "portrait" (its USB-C at the top, by the channel; the firmware's portrait mode) or "landscape" (USB-C
@@ -20,13 +23,14 @@
 include <fm1buddy-case.scad>
 
 /* [Stand] */
-piece = "preview";    // [preview, fm1, dock, whole]
+piece = "preview";    // [preview, fm1, dock, whole, covers]
 side = "right";       // [right, left]
 screen = "portrait";  // [portrait, landscape]
 fm = [161.5, 96.5];   // the FM-1, across and front to back
-fm_t = 18;            // its body (without the knobs)
+fm_t = 18;            // its body (without the knobs): measure yours, it sits flush
 fm_fit = 0.6;         // around it
-fm_depth = 10;        // how deep it sits
+fm_proud = 0;         // how far it stands over the top (0: flush)
+fm_depth = fm_t - fm_proud;
 usb_room = 30;        // past the case's USB-C end, for the OTG adapter in it (straight; a right-angle one needs less)
 channel = 18;         // the cable channel along the back (behind the FM-1: up to channel_max)
 channel_max = 30;
@@ -38,10 +42,13 @@ floor_b = 2.4; // under the pockets and the channel, at least
 round_r = 10;  // the corners
 edge = 1.5;    // the top edges' chamfer
 panel_fit = 0.25;  // around the case
-proud = 1;     // the case over the top
+proud = 0;     // the case over the top (0: flush)
+cover_t = 3;   // the covers
+ledge = 2.5;   // what they lie on
+cover_fit = 0.2;
 dove_fit = 0.2;
 foot_d = 8.5;  // rubber feet under it (8 mm)
-notch = 12;    // the cables' notches in the back
+hole = [14, 9];  // the cables' holes out of the back
 
 part = "none";  // (the case's: nothing of its own)
 
@@ -100,8 +107,6 @@ module pocket(p0, size, depth, r = 3) {
 module cuts() {
   // the FM-1, open at the back to the channel
   pocket([fm_x, fm_y], [FM.x, ch0 + channel - fm_y], fm_depth, 4);
-  // a scoop each side of it, to lift it out by
-  for (x = [fm_x, fm_x + FM.x]) translate([x, fm_y + FM.y / 2, H + 16 - fm_depth + 4]) rotate([0, 90, 0]) cylinder(r = 16, h = 12, center = true, $fn = 96);
   // a hole underneath to push it up by
   translate([fm_x + FM.x / 2, fm_y + FM.y / 2, -1]) cylinder(d = 24, h = H);
   // the case
@@ -111,15 +116,31 @@ module cuts() {
   // the adapter, out of its USB-C end, into the channel
   if (portrait) translate([USB.x - 14, case_y + POCKET.y - 1, H - pocket_d]) cube([28, ch0 - case_y - POCKET.y + 2, pocket_d + 1]);
   else translate([dock_x, USB.y - 14, H - pocket_d]) cube([usb_room + 1, ch0 - USB.y + 15, pocket_d + 1]);
-  // the channel, across the back
+  // the channel, across the back, and the covers' recess over it
   translate([rim, ch0, floor_b]) linear_extrude(H) offset(2) offset(-2) square([W - 2 * rim, channel]);
-  // notches in the back for the cables out: behind the FM-1, and behind the dock
-  for (x = [fm_x + FM.x * (right ? 0.25 : 0.75), dock_x + dock_w / 2]) translate([x - notch / 2, D - rim - 1, floor_b + 2]) cube([notch, rim + 2, H]);
+  translate([0, 0, H - cover_t]) linear_extrude(H) cover_shape();
+  // holes out of the back for the cables: behind the FM-1, and behind the dock
+  for (x = [fm_x + FM.x * (right ? 0.25 : 0.75), dock_x + dock_w / 2]) translate([x - hole.x / 2, D - rim - 1, floor_b]) rotate([90, 0, 0]) mirror([0, 0, 1]) linear_extrude(rim + 2) slot(hole.x, hole.y, 2);
+}
+
+// what the covers cover (with what they lie on around it): the channel, behind the FM-1, and the adapter's way to it;
+// not the FM-1 or the case, which come up to their edges
+module cover_shape() {
+  difference() {
+    offset(ledge) union() {
+      translate([rim, ch0]) square([W - 2 * rim, channel]);
+      translate([fm_x, fm_back]) square([FM.x, ch0 + channel - fm_back]);
+      if (portrait) translate([USB.x - 14, case_y + POCKET.y]) square([28, ch0 - case_y - POCKET.y + 1]);
+      else translate([dock_x, USB.y - 14]) square([usb_room, ch0 - USB.y + 15]);
+    }
+    translate([fm_x, fm_y]) square([FM.x, FM.y]);
+    translate([case_x, case_y]) square(POCKET);
+  }
 }
 
 // the FM-1's back corners: what stops it (its ports are between them)
 module stops() {
-  for (x = [fm_x, fm_x + FM.x - 14]) translate([x, fm_back, H - fm_depth - 1]) cube([14, 3, fm_depth - 3 + 1]);
+  for (x = [fm_x, fm_x + FM.x - 14]) translate([x, fm_back, floor_b - 1]) cube([14, 3, H - cover_t - floor_b + 1]);
 }
 
 module feet(x0, x1) {
@@ -174,6 +195,19 @@ module dock_part() {
   }
 }
 
+// the covers, each side of the seam (where they meet, a gap): as they lie, or (flat) top side down
+module covers_in() {
+  for (fm_side = [true, false]) half_cover(fm_side) translate([0, 0, H - cover_t]) linear_extrude(cover_t) offset(-cover_fit) cover_shape();
+}
+
+module half_cover(fm_side) {
+  left_side = fm_side == right;
+  intersection() {
+    children();
+    translate([left_side ? -1 : seam + cover_fit, -1, -1]) cube([left_side ? seam - cover_fit + 1 : W - seam, D + 2, H + 2]);
+  }
+}
+
 // ------------------------------------------------------------------------------------------ previews ---
 module fm1() {
   translate([fm_x + fm_fit, fm_y + fm_fit, H - fm_depth]) {
@@ -194,9 +228,11 @@ COLOR = "#7d818b";
 if (piece == "fm1") fm1_part();
 if (piece == "dock") dock_part();
 if (piece == "whole") whole();
+if (piece == "covers") translate([0, 0, H]) mirror([0, 0, 1]) covers_in();  // (top side down)
 if (piece == "preview") {
   color(COLOR) fm1_part();
   color(COLOR) dock_part();
+  color(COLOR) covers_in();
   fm1();
   case_in() {
     color(BASE_COLOR) s3_base();
@@ -205,6 +241,7 @@ if (piece == "preview") {
   }
 }
 // the preview's pieces one at a time, for the installer page's 3D view
+if (piece == "view_covers") covers_in();
 if (piece == "view_fm1") fm1();
 if (piece == "view_case") case_in() {
   s3_base();

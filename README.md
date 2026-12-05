@@ -19,7 +19,6 @@ All without a computer/phone/etc:
 - Touchscreen MIDI controller: a two-finger X/Y pad (each finger sends 2 CCs, and can play notes on a scale) and 16 velocity-sensitive pads. It's a controller like any other, so mapping rules, clock, arp and chords work on it
 - Big Screen: show the FM-1's screen big (Manager > Big Screen). Only on firmware with the Big Screen feature (the [bigscreen tag](https://mutant.cloud/?tag=bigscreen) on mutant.cloud), not other firmware
 - Choose what it starts on: firmware manager, MIDI hub, mapper, touch controller, or Big Screen
-- Landscape or portrait (Settings > Screen): portrait turns it a quarter, its USB-C end at the top, as it sits in the flat stand beside the FM-1 (not on the JC4827W543C)
 - USB MIDI for a computer: plugged straight into one, it's a class-compliant USB MIDI device (Settings > On a computer), so the touch controller, clock and Bluetooth MIDI devices reach your DAW, and the DAW can play them
 - Warns before you install firmware with no backup of the FM-1 on the SD card, with a button to make one
 - Sample-management (folders of WAV to its sample-banks, and back)

@@ -11,9 +11,10 @@ namespace display {
 lv_display_t* begin();
 // the panel off and asleep (hal::sleep, before the chip's)
 void sleep();
-// the panel is portrait and LVGL turns it: its touch readings are portrait too
+// the panel is portrait and LVGL turns it (in landscape): its touch readings are portrait too
 bool rotated();
-// a touch reading (the panel's own pixels), as the screen shows it (landscape, SCREEN_W x SCREEN_H)
+// a touch reading (the panel's own pixels), as the screen shows it in landscape (SCREEN_LONG x SCREEN_SHORT: in
+// portrait, the app turns it after its calibration)
 void toScreen(int px, int py, int& x, int& y);
 // a point on the screen, as the panel has it (toScreen's other way round: LVGL takes a turned panel's own pixels)
 void fromScreen(int x, int y, int& px, int& py);

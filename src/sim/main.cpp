@@ -1,9 +1,10 @@
 // The app on the desktop: an SDL window twice the screen's size, the mouse for touch.
 //
-//   program [--headless] [--zoom N] [--theme NAME] [--fm1] [--fomajam] [--sloop] [--kitten] [--smk] [--lostcal] [--bigscreen] [--faults] [--keys [N]] [--other ID] [--clock] [--install FILE]
+//   program [--headless] [--portrait] [--zoom N] [--theme NAME] [--fm1] [--fomajam] [--sloop] [--kitten] [--smk] [--lostcal] [--bigscreen] [--faults] [--keys [N]] [--other ID] [--clock] [--install FILE]
 //           [--backup] [--recover FILE] [--lowmem]
 //           [--script "tap 24 70; wait 300; shot a.bmp; quit"]
 //
+// --portrait starts it in portrait, as its setting does after a restart.
 // --fm1 puts a pretend FM-1 on the hub (it goes through a whole install), --fomajam makes it one running fomajam (it
 // shares its song), --sloop one running SLOOP 2.8 (backups, projects, songs, sample slots), --kitten Kitten Synths (SLOOP under another name), --smk makes it an SMK-37 Elite, --lostcal an SMK-37 whose calibration sector is blank (it looks like an FM-1), --bigscreen one whose firmware sends its screen (Manager > Big Screen), --faults makes it and its USB misbehave, --other ID another FM-1 or SMK-37 on hub port D that only says it's ID ("FM-1_974"), --keys adds a keyboard that plays now and then (--keys 2: two of the same, on hub ports B and C) (--clock:
 // and sends MIDI clock at 100 BPM).
@@ -48,7 +49,7 @@
 #define W SCREEN_W
 #define H SCREEN_H
 
-static uint16_t fb[W * H];
+static uint16_t fb[SCREEN_LONG * SCREEN_SHORT];  // (W x H: landscape or portrait)
 static bool dirty = true;
 
 static void flush(lv_display_t* d, const lv_area_t* a, uint8_t* px) {
@@ -135,14 +136,16 @@ static void pump(int ms) {
 }
 
 int main(int argc, char** argv) {
-  bool headless = false, fm1 = false, faults = false, fomajam = false;
+  bool headless = false, fm1 = false, faults = false, fomajam = false, portrait = false;
   int keys = 0;
   const char* themeName = 0;
   int zoom = 2;
   std::string script, install, recoverFrom;
   bool backup = false;
   for (int i = 1; i < argc; i++) {
-    if (!strcmp(argv[i], "--headless")) {
+    if (!strcmp(argv[i], "--portrait")) {
+      portrait = true;
+    } else if (!strcmp(argv[i], "--headless")) {
       headless = true;
     } else if (!strcmp(argv[i], "--fm1")) {
       fm1 = true;
@@ -194,10 +197,11 @@ int main(int argc, char** argv) {
     }
   }
 
+  hal::portrait = portrait || hal::portraitSaved();
   lv_init();
   lv_tick_set_cb(tick);
   lv_display_t* disp = lv_display_create(W, H);
-  static uint8_t buf[W * H * 2];
+  static uint8_t buf[SCREEN_LONG * SCREEN_SHORT * 2];
   lv_display_set_buffers(disp, buf, 0, sizeof buf, LV_DISPLAY_RENDER_MODE_PARTIAL);
   lv_display_set_flush_cb(disp, flush);
   lv_indev_t* in = lv_indev_create();

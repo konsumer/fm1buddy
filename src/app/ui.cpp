@@ -368,7 +368,7 @@ void ui::toast(const char* text, bool bad) {
   lv_obj_set_style_pad_all(l, 8, 0);
   lv_obj_set_width(l, PAGE_W - 24);
   lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
-  lv_obj_align(l, LV_ALIGN_BOTTOM_MID, RAIL_W / 2, -8);
+  lv_obj_align(l, LV_ALIGN_BOTTOM_MID, hal::portrait ? 0 : RAIL_W / 2, hal::portrait ? -TABS_H - 8 : -8);
   lv_obj_delete_delayed(l, bad ? 4000 : 2500);
 }
 
@@ -425,8 +425,8 @@ void ui::fullscreen(bool on) {
   } else {
     lv_obj_remove_flag(rail, LV_OBJ_FLAG_HIDDEN);
   }
-  lv_obj_set_pos(pageObj, on ? 0 : RAIL_W, 0);
-  lv_obj_set_width(pageObj, on ? SCREEN_W : PAGE_W);
+  lv_obj_set_pos(pageObj, on || hal::portrait ? 0 : RAIL_W, 0);
+  lv_obj_set_size(pageObj, on ? SCREEN_W : PAGE_W, on ? SCREEN_H : PAGE_H);
 }
 
 void ui::go(Builder b) {
@@ -463,12 +463,20 @@ static void build() {
   lv_obj_clean(scr);
   lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
-  rail = ui::box(scr);
-  lv_obj_set_size(rail, RAIL_W, SCREEN_H);
+  const bool bar = hal::portrait;  // (along the bottom)
+  rail = ui::box(scr, bar ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+  if (bar) {
+    lv_obj_set_size(rail, SCREEN_W, TABS_H);
+    lv_obj_set_pos(rail, 0, SCREEN_H - TABS_H);
+    lv_obj_set_style_pad_hor(rail, 4, 0);
+    lv_obj_set_style_pad_column(rail, 4, 0);
+  } else {
+    lv_obj_set_size(rail, RAIL_W, SCREEN_H);
+    lv_obj_set_style_pad_ver(rail, 4, 0);
+    lv_obj_set_style_pad_row(rail, 4, 0);
+  }
   lv_obj_set_style_bg_color(rail, color(t.panel), 0);
   lv_obj_set_style_bg_opa(rail, LV_OPA_COVER, 0);
-  lv_obj_set_style_pad_ver(rail, 4, 0);
-  lv_obj_set_style_pad_row(rail, 4, 0);
   lv_obj_set_flex_align(rail, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   static const char* icons[] = {LV_SYMBOL_DOWNLOAD, LV_SYMBOL_AUDIO, LV_SYMBOL_DIRECTORY, LV_SYMBOL_SETTINGS};
   for (int i = 0; i < TABS; i++) {
@@ -482,16 +490,30 @@ static void build() {
     lv_obj_set_style_text_color(tabs[i], color(t.accent), LV_STATE_CHECKED);
   }
   lv_obj_t* gap = ui::box(rail);
+  if (bar) {
+    lv_obj_set_width(gap, 0);
+  }
   lv_obj_set_flex_grow(gap, 1);
-  lv_obj_t* radios = ui::box(rail, LV_FLEX_FLOW_ROW);  // side by side: four tabs and all this fit
-  lv_obj_set_width(radios, RAIL_W);
+  // the status: under the tabs, or (on the bar) in a column of its own at its end
+  lv_obj_t *status = rail, *row = rail;
+  if (bar) {  // (the radios and the power side by side over the FM-1's name)
+    status = ui::box(rail);
+    lv_obj_set_width(status, LV_SIZE_CONTENT);
+    lv_obj_set_flex_align(status, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(status, 2, 0);
+    row = ui::box(status, LV_FLEX_FLOW_ROW);
+    lv_obj_set_width(row, LV_SIZE_CONTENT);
+    lv_obj_set_style_pad_column(row, 4, 0);
+  }
+  lv_obj_t* radios = ui::box(row, LV_FLEX_FLOW_ROW);  // side by side: four tabs and all this fit
+  lv_obj_set_width(radios, bar ? LV_SIZE_CONTENT : RAIL_W);
   lv_obj_set_flex_align(radios, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_column(radios, 2, 0);
   stWifi = label(radios, LV_SYMBOL_WIFI, &lv_font_montserrat_16, t.dim);
   stBt = label(radios, LV_SYMBOL_BLUETOOTH, &lv_font_montserrat_16, t.dim);
   lv_obj_set_style_opa(stBt, LV_OPA_TRANSP, 0);
-  stPower = ui::box(rail, LV_FLEX_FLOW_ROW);  // the SD card, and the battery if there's one to show (batteryWatch)
-  lv_obj_set_width(stPower, RAIL_W);
+  stPower = ui::box(row, LV_FLEX_FLOW_ROW);  // the SD card, and the battery if there's one to show (batteryWatch)
+  lv_obj_set_width(stPower, bar ? LV_SIZE_CONTENT : RAIL_W);
   lv_obj_set_flex_align(stPower, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
   lv_obj_set_style_pad_column(stPower, 3, 0);
   stSd = label(stPower, LV_SYMBOL_SD_CARD, &lv_font_montserrat_16, t.dim);
@@ -500,11 +522,11 @@ static void build() {
   lv_obj_add_flag(stBat, LV_OBJ_FLAG_HIDDEN);
   lv_obj_add_flag(stBolt, LV_OBJ_FLAG_HIDDEN);
   lv_obj_set_style_margin_left(stBolt, -2, 0);
-  stFm1 = label(rail, "NO", &lv_font_montserrat_12, t.dim);
+  stFm1 = label(status, "NO", &lv_font_montserrat_12, t.dim);
 
   pageObj = ui::box(scr);
-  lv_obj_set_size(pageObj, PAGE_W, SCREEN_H);
-  lv_obj_set_pos(pageObj, RAIL_W, 0);
+  lv_obj_set_size(pageObj, PAGE_W, PAGE_H);
+  lv_obj_set_pos(pageObj, bar ? 0 : RAIL_W, 0);
   lv_obj_set_style_pad_all(pageObj, 6, 0);
   lv_obj_set_style_pad_row(pageObj, 4, 0);
 

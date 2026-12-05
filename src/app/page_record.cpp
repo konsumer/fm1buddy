@@ -199,6 +199,8 @@ void ui::recordPage(lv_obj_t* page) {
     }
     timeLabel = label(r, wasRecording ? "" : "", &lv_font_montserrat_14, t.text);
     statsLabel = label(body, "", &lv_font_montserrat_12, t.dim);
+    lv_label_set_long_mode(statsLabel, LV_LABEL_LONG_WRAP);  // (two lines in portrait)
+    lv_obj_set_width(statsLabel, LV_PCT(100));
     problemLabel = wrapped(body, "", t.knob[0]);
   }
   if (!there && wasRecording) {

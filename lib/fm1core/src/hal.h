@@ -8,13 +8,39 @@
 #include <string>
 #include <vector>
 
-// the screen, in pixels (landscape): 320x240 on the 2.8" board, the 4" one's build sets 480x320 (platformio.ini)
-#ifndef SCREEN_W
-#define SCREEN_W 320
+// the screen, in pixels: its long and short sides, 320 and 240 on the 2.8" board (the 4" one's build sets 480 and 320:
+// platformio.ini). It's landscape, or portrait (hal::portrait, set before the screen starts: hal::portraitLoad), turned
+// a quarter so the side that's on the left in landscape is at the top (the board's USB-C end). A board whose screen
+// can't turn sets NO_PORTRAIT
+#ifndef SCREEN_LONG
+#define SCREEN_LONG 320
 #endif
-#ifndef SCREEN_H
-#define SCREEN_H 240
+#ifndef SCREEN_SHORT
+#define SCREEN_SHORT 240
 #endif
+namespace hal {
+extern bool portrait;
+// the setting, as saved ("portrait"): what the screen starts as (a change shows after a restart)
+bool portraitSaved();
+void portraitSave(bool on);
+// a point on the screen in landscape, where it is on the screen now (turned, in portrait), and back
+inline void fromLandscape(int& x, int& y) {
+  if (portrait) {
+    int lx = x;
+    x = SCREEN_SHORT - 1 - y;
+    y = lx;
+  }
+}
+inline void toLandscape(int& x, int& y) {
+  if (portrait) {
+    int px = x;
+    x = y;
+    y = SCREEN_SHORT - 1 - px;
+  }
+}
+}  // namespace hal
+#define SCREEN_W (hal::portrait ? SCREEN_SHORT : SCREEN_LONG)
+#define SCREEN_H (hal::portrait ? SCREEN_LONG : SCREEN_SHORT)
 
 // fm1buddy's version (CI sets it: the release's tag, "v0.1.36", or the commit), and the installer .bin of this
 // board's size, as releases and the installer page name it (platformio.ini sets it a board)

@@ -22,6 +22,7 @@ static lv_obj_t *ta, *msg, *scanBtn, *scanSpin, *nets;
 static void themePage(lv_obj_t* page);
 static void startOnPage(lv_obj_t* page);
 static void sleepPage(lv_obj_t* page);
+static void screenPage(lv_obj_t* page);
 static void computerPage(lv_obj_t* page);
 static void aboutPage(lv_obj_t* page);
 static void passwordPage(lv_obj_t* page);
@@ -157,7 +158,7 @@ static void updateRow(lv_obj_t* body) {
   lv_obj_set_flex_grow(l, 1);
   std::string text = offered ? "Download " + jobs::updateTag : std::string("Check for update");
   updBtn = button(r, text.c_str(), updateTapped);
-  lv_obj_set_style_min_width(updBtn, 150, 0);  // (the same size as its text changes, so the fill reads right)
+  lv_obj_set_style_min_width(updBtn, hal::portrait ? 120 : 150, 0);  // (the same size as its text changes, so the fill reads right)
   updateTick();
   tick = updateTick;
   jobDone = updateDone;
@@ -174,6 +175,9 @@ void ui::settingsPage(lv_obj_t* page) {
   lv_obj_t* body = scroller(page);
   menuRow(body, LV_SYMBOL_WIFI "  Wi-Fi", settings.ssid[0] ? settings.ssid : "not set", wifiPage);
   menuRow(body, LV_SYMBOL_IMAGE "  Theme", t.name, themePage);
+#ifndef NO_PORTRAIT
+  menuRow(body, LV_SYMBOL_LOOP "  Screen", hal::portraitSaved() ? "portrait" : "landscape", screenPage);
+#endif
   menuRow(body, LV_SYMBOL_HOME "  Start on", START_NAMES[startPage()], startOnPage);
   char sl[16];
   snprintf(sl, sizeof sl, sleepMinutes() ? "after %d min" : "never", sleepMinutes());
@@ -343,9 +347,12 @@ static void passwordPage(lv_obj_t* page) {
 
 // ----------------------------------------------------------------------------------------------- touch ---
 // a dot near each corner in turn: the panel's raw readings at each (no calibration meanwhile), and from them where it
-// puts the edges. Saved ("touchcal"), and on from power-on (ui::begin). Then a marker follows the finger, to check it
-static const int16_t CAL_X[4] = {TOUCH_CAL_IN, SCREEN_W - 1 - TOUCH_CAL_IN, SCREEN_W - 1 - TOUCH_CAL_IN, TOUCH_CAL_IN};
-static const int16_t CAL_Y[4] = {TOUCH_CAL_IN, TOUCH_CAL_IN, SCREEN_H - 1 - TOUCH_CAL_IN, SCREEN_H - 1 - TOUCH_CAL_IN};
+// puts the edges. Saved ("touchcal"), and on from power-on (ui::begin). Then a marker follows the finger, to check it.
+// All of it in landscape's pixels (where the dots are, the readings, the calibration): the same in portrait
+static const int16_t CAL_X[4] = {TOUCH_CAL_IN, SCREEN_LONG - 1 - TOUCH_CAL_IN, SCREEN_LONG - 1 - TOUCH_CAL_IN,
+                                 TOUCH_CAL_IN};
+static const int16_t CAL_Y[4] = {TOUCH_CAL_IN, TOUCH_CAL_IN, SCREEN_SHORT - 1 - TOUCH_CAL_IN,
+                                 SCREEN_SHORT - 1 - TOUCH_CAL_IN};
 static int calStep, calN;
 static int32_t calSx, calSy;
 static int16_t calGot[4][2];
@@ -379,7 +386,9 @@ static void calShow() {
   lv_obj_update_flag(calDone, LV_OBJ_FLAG_HIDDEN, measuring);
   lv_obj_add_flag(calMark, LV_OBJ_FLAG_HIDDEN);
   if (measuring) {
-    lv_obj_set_pos(calTarget, CAL_X[calStep] - 16, CAL_Y[calStep] - 16);
+    int x = CAL_X[calStep], y = CAL_Y[calStep];
+    hal::fromLandscape(x, y);
+    lv_obj_set_pos(calTarget, x - 16, y - 16);
     lv_label_set_text(calTitle, "Tap the dot");
     lv_label_set_text_fmt(calText, "Right on its middle. %d of 4.", calStep + 1);
   } else {
@@ -411,7 +420,9 @@ static void calTick(lv_timer_t*) {
     return;
   }
   if (down) {
-    calSx += f.x, calSy += f.y, calN++;
+    int x = f.x, y = f.y;
+    hal::toLandscape(x, y);
+    calSx += x, calSy += y, calN++;
     calDown = true;
     return;
   }
@@ -436,7 +447,7 @@ static void calTick(lv_timer_t*) {
   hal::TouchCal c;
   c.x0 = (calGot[0][0] + calGot[3][0]) / 2, c.x1 = (calGot[1][0] + calGot[2][0]) / 2;
   c.y0 = (calGot[0][1] + calGot[1][1]) / 2, c.y1 = (calGot[2][1] + calGot[3][1]) / 2;
-  if (c.x1 - c.x0 < SCREEN_W / 2 || c.y1 - c.y0 < SCREEN_H / 2) {  // (not taps on the dots)
+  if (c.x1 - c.x0 < SCREEN_LONG / 2 || c.y1 - c.y0 < SCREEN_SHORT / 2) {  // (not taps on the dots)
     calStep = 0;
     calShow();
     lv_label_set_text(calText, "That didn't look right. Again, from this one.");
@@ -736,6 +747,43 @@ static void sleepPage(lv_obj_t* page) {
                       "For a battery: with nothing going on, the screen dims, and 30 s later it sleeps. Touch the "
                       "screen to wake it (it starts again). It stays on while something is on the hub or on "
                       "Bluetooth, the clock plays, it records or works on something, or a computer is on it.",
+                      &lv_font_montserrat_12, t.dim);
+  lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+  lv_obj_set_width(l, LV_PCT(100));
+  lv_obj_set_style_pad_top(l, 6, 0);
+}
+
+// ----------------------------------------------------------------------------------------------- screen ---
+// landscape, or portrait (turned a quarter, the USB-C end at the top: for the flat stand). The screen starts that way,
+// so a change restarts it
+static void screenPicked(lv_event_t* e) {
+  bool on = lv_event_get_user_data(e) != 0;
+  if (on == hal::portraitSaved()) {
+    go(settingsPage);
+    return;
+  }
+  hal::portraitSave(on);
+  toast("Restarting...");
+  lv_timer_set_repeat_count(lv_timer_create(restartNow, 1000, 0), 1);
+}
+
+static void screenPage(lv_obj_t* page) {
+  const Theme& t = theme();
+  header(page, "Screen", settingsPage);
+  lv_obj_t* body = scroller(page);
+  bool now = hal::portraitSaved();
+  static const char* names[] = {"Landscape", "Portrait"};
+  for (int i = 0; i < 2; i++) {
+    lv_obj_t* r = listRow(body, screenPicked, (void*)(intptr_t)i);
+    lv_obj_t* l = label(r, names[i], &lv_font_montserrat_16, i == now ? t.accent : t.text);
+    lv_obj_set_flex_grow(l, 1);
+    if (i == now) {
+      label(r, LV_SYMBOL_OK, &lv_font_montserrat_16, t.accent);
+    }
+  }
+  lv_obj_t* l = label(body,
+                      "Portrait is the screen turned a quarter, its USB-C end at the top, as it sits in the flat "
+                      "stand. It restarts to turn.",
                       &lv_font_montserrat_12, t.dim);
   lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
   lv_obj_set_width(l, LV_PCT(100));

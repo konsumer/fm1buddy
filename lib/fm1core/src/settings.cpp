@@ -26,3 +26,19 @@ void settingsLoad() {
 void settingsSave() {
   hal::save("settings", &settings, sizeof settings);
 }
+
+bool hal::portrait;
+
+bool hal::portraitSaved() {
+#ifdef NO_PORTRAIT
+  return false;
+#else
+  uint8_t on = 0;
+  return hal::load("portrait", &on, 1) && on;
+#endif
+}
+
+void hal::portraitSave(bool on) {
+  uint8_t v = on;
+  hal::save("portrait", &v, 1);
+}

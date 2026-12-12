@@ -66,6 +66,7 @@ static Upd upd;
 static Firmware updTo;
 
 static void detailPage(lv_obj_t* page);
+static int installOn();
 
 // the color of a kind
 static uint32_t kindColor(const std::string& k) {
@@ -803,8 +804,61 @@ static void updChecked() {
   updTo = catalog::details(catalog::hub, h);
 }
 
+// the file isn't the one the Hub lists: it's up to the user. What was going on (a job's kind), and the file that came
+static int warnKind;
+static Firmware warnFw;
+
+static void takeAnyway(lv_event_t*) {
+  bool started = false;
+  (warnKind == jobs::FW_UPDATE ? updTo : sel) = warnFw;
+  go(detailPage);  // (which devices can take it, as of now)
+  if (warnKind == jobs::FW_UPDATE) {
+    started = jobs::updateFirmware(updTo, sel.file);
+  } else if (warnKind == jobs::DOWNLOAD) {
+    started = jobs::download(sel);
+  } else if (installOn() < 0) {
+    toast(devText("The FM-1 isn't there any more.").c_str(), true);
+    return;
+  } else {
+    started = jobs::install(sel, installOn());
+  }
+  if (!started) {
+    toast("Busy: try again in a moment.", true);
+  }
+  showProgress();
+}
+
+static void mismatchPage(lv_obj_t* page) {
+  const Theme& t = theme();
+  header(page, warnFw.name.c_str(), detailPage);
+  lv_obj_t* body = scroller(page);
+  lv_obj_set_style_pad_row(body, 8, 0);
+  lv_obj_set_style_pad_hor(body, 4, 0);
+  auto text = [&](const char* s, const lv_font_t* font, uint32_t c) {
+    lv_obj_t* l = label(body, s, font, c);
+    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(l, LV_PCT(100));
+  };
+  text(LV_SYMBOL_WARNING "  The hash we have on file for this doesn't match. Do you want to continue?",
+       &lv_font_montserrat_16, t.knob[1]);
+  text(
+      "The maker may have replaced the file since the Hub checked it. It isn't damaged, but nobody has checked that "
+      "it's the maker's: continue only if you trust where it comes from.",
+      &lv_font_montserrat_12, t.dim);
+  lv_obj_t* row = box(page, LV_FLEX_FLOW_ROW);
+  lv_obj_set_style_pad_column(row, 6, 0);
+  lv_obj_set_flex_grow(button(row, "Cancel", [](lv_event_t*) { go(detailPage); }), 1);
+  lv_obj_set_flex_grow(button(row, warnKind == jobs::INSTALL ? "Install anyway" : "Save anyway", takeAnyway), 1);
+}
+
 static void downloaded() {
   int k = jobs::kind;
+  if (!jobs::ok && jobs::mismatch && (k == jobs::DOWNLOAD || k == jobs::INSTALL || k == jobs::FW_UPDATE)) {
+    warnKind = k;
+    warnFw = jobs::found;
+    go(mismatchPage);
+    return;
+  }
   if (k == jobs::HUB && upd == UPD_CHECKING) {
     updChecked();
     go(detailPage);

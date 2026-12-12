@@ -29,8 +29,9 @@ struct Firmware {
   std::vector<std::string> kinds;  // "synth", "groove", "drums", ...
   uint32_t size = 0;
   bool beta = false, stock = false, keyboard = false, mouse = false;
-  bool onSd = false;  // a Hub firmware that is in /fm1 too
-  bool hub = false;   // on the SD card: its details came from the Hub's list
+  bool onSd = false;     // a Hub firmware that is in /fm1 too
+  bool changed = false;  // not the file the Hub lists (its sha256 is another): the user takes it anyway (jobs::found)
+  bool hub = false;      // on the SD card: its details came from the Hub's list
 };
 
 // a firmware in a list: what its row shows. Its strings are in the list's text

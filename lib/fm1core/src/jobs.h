@@ -106,6 +106,12 @@ extern std::string saved;      // VOICE: the file it went into; KEEP: the setup;
                                // song file; SLOOP_SONG_IN: the song saved first; DOWNLOAD, INSTALL, FW_UPDATE: its file
                                // in /fm1 (another name, if the Hub's was another firmware's on the SD card)
 
+// DOWNLOAD, INSTALL, FW_UPDATE failed only because the file isn't the one the Hub lists (its sha256 is another: the
+// maker replaced it, say). It's whole, and for the same device: the same job with found, which has the size and sha256
+// of the file that came, takes that very file anyway (the user is asked first)
+extern bool mismatch;
+extern Firmware found;
+
 bool hubList(bool asked = true);  // asked: the user did (else it's automatic, and doesn't pause Bluetooth MIDI)
 // a job the user asked for needed Wi-Fi, so Bluetooth MIDI paused (once, for a message)
 bool bluetoothPaused();

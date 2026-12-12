@@ -39,11 +39,13 @@ std::string hubUpdated;
 int device = -1;
 sounds::Speaks speaks;
 std::string saved;
+bool mismatch;
+Firmware found;
 }  // namespace jobs
 
 using namespace jobs;
 
-static Firmware target;
+static Firmware target, wanted;  // wanted: as it was asked for (target gets another file name: freeName)
 static std::string ssid, pass, syxFile, setupName;
 
 static void progress(uint32_t d, uint32_t t) {
@@ -75,7 +77,7 @@ static bool start(Kind k, void (*fn)(void*)) {
   kind = k;
   step = IDLE;
   done = total = 0;
-  ok = false;
+  ok = mismatch = false;
   error.clear();
   running = true;
   // (the Hub's list and a download use ~4 KB of stack, TLS's handshake included: the rest, more. With no PSRAM
@@ -311,6 +313,25 @@ bool jobs::update() {
   return !updateTag.empty() && start(UPDATE, updateJob);
 }
 
+// pkg isn't the file the Hub lists: whole and for the same device, it's the user's choice (mismatch, found), else not
+static void notListed(const Pkg& pkg) {
+  hal::log("job: sha256 %s (%u bytes), the Hub's is %s (%u bytes)", pkg.sha256, (unsigned)pkg.fileSize,
+           wanted.sha256.c_str(), (unsigned)wanted.size);
+  if (!pkg.whole()) {
+    error = "The file is damaged: download it again.";
+  } else if (!sameHardware(pkg.product, wanted.product.c_str())) {
+    error = "The package isn't for the device the Hub says.";
+  } else {
+    error = "The file isn't what the Hub says it is (sha256).";
+    found = wanted;
+    found.size = pkg.fileSize;
+    found.sha256 = pkg.sha256;
+    found.product = pkg.product;
+    found.changed = true;
+    mismatch = true;
+  }
+}
+
 // target from the Hub into /fm1: false (error says why)
 static bool fetch() {
   if (!hal::sd()) {
@@ -336,10 +357,15 @@ static bool fetch() {
   step = CHECKING;
   struct stat st;
   char sum[65];
-  if (stat(p.c_str(), &st) || (uint32_t)st.st_size != target.size) {
-    error = "The download stopped part way.";
-  } else if (!hal::sha256(p.c_str(), sum) || strcasecmp(sum, target.sha256.c_str())) {
-    error = "The download isn't what the Hub says it is (sha256).";
+  if (stat(p.c_str(), &st) || !hal::sha256(p.c_str(), sum)) {
+    error = "Can't read the download from the SD card.";
+  } else if ((uint32_t)st.st_size != target.size || strcasecmp(sum, target.sha256.c_str())) {
+    Pkg pkg;  // (all of it came, hal::get says: it's another file)
+    if (const char* e = pkg.open(p.c_str())) {
+      error = e;
+    } else {
+      notListed(pkg);
+    }
   } else if (catalog::product(p.c_str()) != target.product) {
     error = "The package isn't for the device the Hub says.";
   } else {
@@ -468,7 +494,7 @@ static void installJob(void*) {
     return finish(false);
   }
   if (!target.sha256.empty() && strcasecmp(pkg.sha256, target.sha256.c_str())) {
-    error = "The file on the SD card isn't what the Hub says it is (sha256): download it again.";
+    notListed(pkg);
     return finish(false);
   }
   std::string name;
@@ -480,7 +506,9 @@ static void installJob(void*) {
     fprintf(rec, "product  %s\n", pkg.product);
     fprintf(rec, "sha256   %s\n", pkg.sha256);
     fprintf(rec, "known    %s\n\n",
-            target.sha256.empty() ? "no (not on the Hub, nor one of M-VAVE's): not checked" : "yes: its sha256 checked");
+            target.sha256.empty() ? "no (not on the Hub, nor one of M-VAVE's): not checked"
+            : target.changed      ? "no (the Hub lists another sha256): installed anyway"
+                                  : "yes: its sha256 checked");
     fflush(rec);
     fsync(fileno(rec));
   }
@@ -531,7 +559,7 @@ bool jobs::download(const Firmware& f) {
   if (running) {
     return false;
   }
-  target = f;
+  target = wanted = f;
   return start(DOWNLOAD, downloadJob);
 }
 
@@ -539,7 +567,7 @@ bool jobs::updateFirmware(const Firmware& newer, const std::string& old) {
   if (running) {
     return false;
   }
-  target = newer;
+  target = wanted = newer;
   oldFile = old;
   return start(FW_UPDATE, fwUpdateJob);
 }
@@ -548,7 +576,7 @@ bool jobs::install(const Firmware& f, int d) {
   if (running) {
     return false;
   }
-  target = f;
+  target = wanted = f;
   device = d;
   return start(INSTALL, installJob);
 }

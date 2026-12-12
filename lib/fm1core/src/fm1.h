@@ -47,6 +47,7 @@ struct Pkg {
   // its flash.bin (the image as it is in the flash, from 0), in image: where and how big; false if it has none, or it
   // doesn't match its CRC
   bool flash(uint32_t& at, uint32_t& n) const;
+  bool whole() const;  // its own CRCs match: nothing in it is damaged or missing
   ~Pkg() { close(); }
 
  private:

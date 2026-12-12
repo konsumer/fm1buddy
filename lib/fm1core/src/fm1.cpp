@@ -303,6 +303,10 @@ void Pkg::close() {
   size = 0;
 }
 
+bool Pkg::whole() const {
+  return intact({image, this, size});
+}
+
 bool Pkg::fits(const Fm1Id& id) const {
   return sameHardware(id.model, product);
 }

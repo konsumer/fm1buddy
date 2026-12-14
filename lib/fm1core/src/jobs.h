@@ -8,6 +8,7 @@
 
 #include "catalog.h"
 #include "hal.h"
+#include "shrub.h"
 #include "sounds.h"
 
 namespace jobs {
@@ -32,6 +33,13 @@ enum Kind { NONE,
             SLOOP_SONG,     // SLOOP: its song to a .sloopsong file
             SLOOP_SONG_IN,  // SLOOP: a .sloopsong file onto it (its song saved first)
             SLOOP_SAMPLES,  // SLOOP: .wav files into a sample slot
+            SHRUB_LIST,     // SHRUB: its presets (shrub.h)
+            SHRUB_LOAD,     // SHRUB: one of them, to play
+            SHRUB_BACKUP,   // SHRUB: all of them to a .shrubbank file
+            SHRUB_RESTORE,  // SHRUB: a .shrubbank file onto it (backed up first)
+            SHRUB_SAVE,     // SHRUB: the sound it plays to a .shrub file
+            SHRUB_PLAY,     // SHRUB: a .shrub file onto it, to play
+            SHRUB_KEEP,     // SHRUB: the sound it plays into a slot
             IDENTIFY,       // the FM-1's chip, through its boot loader, and back (uboot::lastChip)
             CHECK_UPDATE,   // fm1buddy's newest release, from the installer page (updateTag)
             FW_UPDATE,      // a firmware on the SD card replaced by its newer one from the Hub
@@ -58,7 +66,7 @@ enum Step { IDLE,
             SAVING,          // RECOVER: its flash as it was, to the SD card
             WRITING_FLASH,   // RECOVER: the sectors that differ (done, total)
             CHECKING_FLASH,  // RECOVER: all of it read again
-            WORKING,         // SLOOP_*: doing (done, total)
+            WORKING,         // SLOOP_*, SHRUB_*: doing (done, total)
             UPDATING };      // UPDATE: writing it into the other app slot (done, total)
 
 // The flash map (BACKUP, RECOVER): the FM-1's flash a 4 KiB sector at a time, what's on it and what happened to it, as
@@ -99,12 +107,16 @@ extern std::string error;
 extern std::vector<hal::Ap> aps;  // SCAN
 extern FwList hub;                // HUB: the new list
 extern std::string hubUpdated;
-extern int device;             // INSTALL, PROBE, SEND, VOICE, KEEP, RESTORE: the device
-extern sounds::Speaks speaks;  // PROBE
-extern std::string saved;      // VOICE: the file it went into; KEEP: the setup; EXPORT: what it did; BACKUP, RECOVER: its
-                               // backup's file; SLOOP_BACKUP: the backup; SLOOP_RESTORE: the backup made first; SLOOP_SONG: the
-                               // song file; SLOOP_SONG_IN: the song saved first; DOWNLOAD, INSTALL, FW_UPDATE: its file
-                               // in /fm1 (another name, if the Hub's was another firmware's on the SD card)
+extern int device;                          // INSTALL, PROBE, SEND, VOICE, KEEP, RESTORE: the device
+extern sounds::Speaks speaks;               // PROBE
+extern std::string saved;                   // VOICE: the file it went into; KEEP: the setup; EXPORT: what it did; BACKUP, RECOVER: its
+                                            // backup's file; SLOOP_BACKUP: the backup; SLOOP_RESTORE: the backup made first; SLOOP_SONG: the
+                                            // song file; SLOOP_SONG_IN: the song saved first; DOWNLOAD, INSTALL, FW_UPDATE: its file
+                                            // in /fm1 (another name, if the Hub's was another firmware's on the SD card);
+                                            // SHRUB_BACKUP, SHRUB_SAVE: the file; SHRUB_RESTORE: the bank saved first
+extern std::string note;                    // SHRUB_PLAY, SHRUB_KEEP: what to know about how it went ("": nothing)
+extern std::vector<shrub::Preset> presets;  // SHRUB_LIST: its presets, and which it plays
+extern int preset;
 
 // DOWNLOAD, INSTALL, FW_UPDATE failed only because the file isn't the one the Hub lists (its sha256 is another: the
 // maker replaced it, say). It's whole, and for the same device: the same job with found, which has the size and sha256
@@ -147,6 +159,15 @@ bool sloopProject(int d, const std::string& file, int from, int to);
 bool sloopSong(int d);
 bool sloopSongIn(int d, const std::string& file);
 bool sloopSamples(int d, const std::string& source, int slot);
+// SHRUB (shrub.h), on device d: its presets; one to play (slot 0..127); all of them to a file, and a file (in /shrub)
+// back; the sound it plays to a file, a file's sound onto it, and the sound it plays into a slot
+bool shrubList(int d);
+bool shrubLoad(int d, int slot);
+bool shrubBackup(int d);
+bool shrubRestore(int d, const std::string& file);
+bool shrubSave(int d);
+bool shrubPlay(int d, const std::string& file);
+bool shrubKeep(int d, int slot);
 // fm1buddy itself: its newest release for this board (FM1BUDDY_BIN), from the installer page. After CHECK_UPDATE:
 // updateTag is the newer release's tag, "" if this is the newest (or there's none for this board)
 bool checkUpdate();

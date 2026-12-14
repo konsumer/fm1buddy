@@ -14,6 +14,7 @@ void sloopMode(bool on);
 // or plain Felucca: the same protocol, its 3 sample slots and no backups
 void kittenMode(bool on);  // Kitten Synths: SLOOP that says only "FELUCCA 2.8-KITTEN BETA"
 void feluccaMode(bool on);
+void shrubMode(bool on);  // SHRUB (its editor protocol: presets, banks, sounds)
 // or an SMK-37 Elite (the FM-1's chip in a keyboard) on its stock firmware
 void smkMode(bool on);
 void lostCalMode(bool on);  // its SMK-37 calibration sector blank (--lostcal)

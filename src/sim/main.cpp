@@ -1,12 +1,12 @@
 // The app on the desktop: an SDL window twice the screen's size, the mouse for touch.
 //
-//   program [--headless] [--portrait] [--zoom N] [--theme NAME] [--fm1] [--fomajam] [--sloop] [--kitten] [--smk] [--lostcal] [--bigscreen] [--faults] [--keys [N]] [--other ID] [--clock] [--install FILE]
+//   program [--headless] [--portrait] [--zoom N] [--theme NAME] [--fm1] [--fomajam] [--sloop] [--kitten] [--shrub] [--smk] [--lostcal] [--bigscreen] [--faults] [--keys [N]] [--other ID] [--clock] [--install FILE]
 //           [--backup] [--recover FILE] [--lowmem]
 //           [--script "tap 24 70; wait 300; shot a.bmp; quit"]
 //
 // --portrait starts it in portrait, as its setting does after a restart.
 // --fm1 puts a pretend FM-1 on the hub (it goes through a whole install), --fomajam makes it one running fomajam (it
-// shares its song), --sloop one running SLOOP 2.8 (backups, projects, songs, sample slots), --kitten Kitten Synths (SLOOP under another name), --smk makes it an SMK-37 Elite, --lostcal an SMK-37 whose calibration sector is blank (it looks like an FM-1), --bigscreen one whose firmware sends its screen (Manager > Big Screen), --faults makes it and its USB misbehave, --other ID another FM-1 or SMK-37 on hub port D that only says it's ID ("FM-1_974"), --keys adds a keyboard that plays now and then (--keys 2: two of the same, on hub ports B and C) (--clock:
+// shares its song), --sloop one running SLOOP 2.8 (backups, projects, songs, sample slots), --kitten Kitten Synths (SLOOP under another name), --shrub one running SHRUB (presets, banks, sounds), --smk makes it an SMK-37 Elite, --lostcal an SMK-37 whose calibration sector is blank (it looks like an FM-1), --bigscreen one whose firmware sends its screen (Manager > Big Screen), --faults makes it and its USB misbehave, --other ID another FM-1 or SMK-37 on hub port D that only says it's ID ("FM-1_974"), --keys adds a keyboard that plays now and then (--keys 2: two of the same, on hub ports B and C) (--clock:
 // and sends MIDI clock at 100 BPM).
 // --install FILE installs /fm1/FILE on the pretend FM-1, again (as a person would) if it doesn't finish, up to 3
 // times, then quits: 0 if it's installed, 1 if not.
@@ -180,6 +180,9 @@ int main(int argc, char** argv) {
     } else if (!strcmp(argv[i], "--kitten")) {
       fm1 = true;
       fake::kittenMode(true);
+    } else if (!strcmp(argv[i], "--shrub")) {
+      fm1 = true;
+      fake::shrubMode(true);
     } else if (!strcmp(argv[i], "--felucca")) {
       fm1 = true;
       fake::feluccaMode(true);

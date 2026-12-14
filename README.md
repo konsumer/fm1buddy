@@ -23,6 +23,7 @@ All without a computer/phone/etc:
 - Warns before you install firmware with no backup of the FM-1 on the SD card, with a button to make one
 - Sample-management (folders of WAV to its sample-banks, and back)
 - SLOOP (2.3+, and Kitten Synths): back it up in SLOOP's own file (they open in its web editor, and its backups open here), restore one, load a single project from one, save its song as a .sloopsong (the loop, sections A-D and their order, as SLOOP's editor exports them) and load those back, and load folders of WAVs into its sample slots. The Manager page says what the firmware on the FM-1 can do, and what to install for more
+- SHRUB (2.x): play any of its 128 presets from a list, save all of them (with its wavetables, MIDI map and drums) as a `.shrubbank` and load one back (what it had is saved first), save the sound it plays as a `.shrub`, and load one to play or keep in a slot. They're SHRUB's own files, in `/shrub` on the SD card, so its [web editor](https://shrub.audio/editor) opens them, and its files go there too. A `.shrub`'s own wavetables aren't sent (it says if one is missing): load a bank that has them
 - Sample slots on Felucca and the firmwares built on it that kept them (Skiff, JIANT, Melodee, ...): load a folder of WAVs (or one WAV) from `/sloop/samples` into USR1-3, for its SAMPLE engine. fomajam's drum kits load from setups
 - Act as USB disk (to manage files on SD)
 - MIDI-out, turn FM1 into a sequencer (on supported firmware, like [fomajam](https://github.com/konsumer/fomajam))
@@ -79,9 +80,9 @@ pio run -e sim-4 && .pio/build/sim-4/program --fm1 --keys  # at the 4"'s (and th
 .pio/build/sim/program --headless --script "tap 24 142; wait 300; shot settings.bmp; quit"
 ```
 
-`tools/unit-test.sh` runs the tests of the MIDI mapping's rules and SLOOP's formats (`test/`: a sample slot made from
+`tools/unit-test.sh` runs the tests of the MIDI mapping's rules and SLOOP's and SHRUB's formats (`test/`: a sample slot made from
 .wav files must be the bytes SLOOP's own `tools/sampleio.py` makes). `--sloop` makes the simulator's FM-1 one running
-SLOOP 2.8, `--felucca` one running Felucca 1.6.1 (its 3 sample slots), `--smk` an SMK-37 Elite on its stock firmware, `--bigscreen` one whose firmware sends its screen (Manager > Big Screen). `--theme NAME` shows it in one of the themes (WHITE, NEON, ...), to check a page in all of them. `--clock` gives the simulator's keyboard
+SLOOP 2.8, `--felucca` one running Felucca 1.6.1 (its 3 sample slots), `--shrub` one running SHRUB (presets, banks, sounds), `--smk` an SMK-37 Elite on its stock firmware, `--bigscreen` one whose firmware sends its screen (Manager > Big Screen). `--theme NAME` shows it in one of the themes (WHITE, NEON, ...), to check a page in all of them. `--clock` gives the simulator's keyboard
 MIDI clock to follow; `press X Y`, `release`, `finger2 X Y` and `lift2` in a script hold fingers down, for the touch
 controller.
 

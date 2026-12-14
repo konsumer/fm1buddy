@@ -35,6 +35,7 @@ struct Speaks {
     uint8_t zones;  // 0: empty
     char name[9];
   } slot[4];
+  bool shrub;  // it's SHRUB (shrub.h), its version and protocol in version and proto
   bool share;  // it shares a block (a foma firmware: fomajam's song)
   uint32_t shareSize;
   char app[17], appVersion[9];  // the firmware that shares ("FOMAJAM", "0.1")

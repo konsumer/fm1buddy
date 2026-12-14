@@ -11,6 +11,7 @@
 #include "jobs.h"
 #include "midi.h"
 #include "record.h"
+#include "shrub.h"
 #include "sounds.h"
 #include "ui_priv.h"
 
@@ -510,10 +511,13 @@ void ui::soundsPage(lv_obj_t* page) {
       if (speaks.felucca) {
         chip(chips, speaks.version[0] ? speaks.version : "Felucca editor", t.knob[3]);
       }
+      if (speaks.shrub) {
+        chip(chips, speaks.version, t.knob[3]);
+      }
       if (speaks.open) {
         chip(chips, "M-VAVE Open", t.knob[1]);
       }
-      if (!speaks.share && !speaks.stockVoice && !speaks.felucca && !speaks.open) {
+      if (!speaks.share && !speaks.stockVoice && !speaks.felucca && !speaks.open && !speaks.shrub) {
         label(chips, "SysEx only", &lv_font_montserrat_12, t.dim);
       }
     }
@@ -521,11 +525,14 @@ void ui::soundsPage(lv_obj_t* page) {
     // what more it can do, by its firmware
     if (asked && speaks.sloop && speaks.proto >= 6) {
       navRow(body, LV_SYMBOL_SAVE "  SLOOP", "backups, projects, samples", sloopPage, t.dim);
+    } else if (asked && speaks.shrub && speaks.proto >= SHRUB_PROTOCOL) {
+      navRow(body, LV_SYMBOL_AUDIO "  SHRUB", "presets, banks, sounds", shrubPage, t.dim);
     } else if (asked && speaks.slots) {  // Felucca, and the firmwares built on it that kept its sample slots
       navRow(body, LV_SYMBOL_AUDIO "  Samples", "its sample slots", slotsPage, t.dim);
     } else if (asked && fm1::candidate(dev)) {
       std::string hint = speaks.sloop     ? "Backups, projects and sample slots need SLOOP 2.3 or later: update it from "
                                             "Firmware (the Hub has it)."
+                         : speaks.shrub   ? "Presets and banks need a newer SHRUB: update it from Firmware (the Hub has it)."
                          : speaks.felucca ? devText(
                                                 "SLOOP (on the Hub) adds backups and projects you can load from here. "
                                                 "Back up the FM-1 (above) saves all of its flash, with any firmware.")

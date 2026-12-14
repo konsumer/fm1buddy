@@ -16,6 +16,7 @@
 #include "hal.h"
 #include "mflr_loader.h"
 #include "midi.h"
+#include "shrubfmt.h"
 #include "sloopfmt.h"
 #define BS_NO_VIEWER  // (the viewer's half is mirror.cpp's)
 #define BIGSCREEN_IMPLEMENTATION
@@ -583,6 +584,312 @@ static bool sloopAnswer(const uint8_t* b, uint32_t n) {
   return true;
 }
 
+// -------------------------------------------------------------------------------------------- SHRUB ---
+// SHRUB's editor protocol (shrub.h), as much as fm1buddy uses: its presets, its wavetable banks, the sound it plays
+// with its sequences and drums, and its MIDI map. Made up, in SHRUB's formats. With faults, it now and then does what
+// it's asked and doesn't say so
+static struct {
+  bool on = false;
+  std::vector<uint8_t> slots[SHRUB_SLOTS], banks[SHRUB_BANKS], seqs[SHRUB_SEQS], patch, drums, in, bankIn;
+  uint32_t inLen = 0, inCrc = 0;
+  int inSlot = 0, preset = 0, category = 0, gen = 0;
+  std::string name;
+  uint16_t map[128];
+} sh;
+
+static std::string shrubFactory(int k) {
+  return "FACTORY " + std::to_string(k + 1);
+}
+
+static std::vector<uint8_t> shrubRecord(const std::string& name, int category, const std::vector<uint8_t>& patch) {
+  std::vector<uint8_t> r(18, 0);
+  r[0] = 3, r[1] = (uint8_t)category;
+  memcpy(&r[2], name.data(), std::min<size_t>(name.size(), 16));
+  r.insert(r.end(), {(uint8_t)patch.size(), (uint8_t)(patch.size() >> 8)});
+  r.insert(r.end(), patch.begin(), patch.end());
+  return r;
+}
+
+static void shrubInit() {
+  for (int i = 0; i < 150; i++) {
+    sh.patch.insert(sh.patch.end(), {(uint8_t)i, 2, (uint8_t)(i * 37), (uint8_t)(i * 91)});
+  }
+  sh.patch.insert(sh.patch.end(), {255, 7, 316 - 255, 'W', 'O', 'B', 'B', 'L', 0});
+  for (int k : {0, 1, 5, 40, 127}) {
+    sh.slots[k] = shrubRecord("MINE " + std::to_string(k + 1), k % SHRUB_CATEGORIES, sh.patch);
+  }
+  auto& b = sh.banks[0];  // a bank with a table of 4 frames
+  b.assign(SHRUB_BANK_DATA + 4 * 544, 0);
+  for (size_t i = SHRUB_BANK_DATA; i < b.size(); i++) {
+    b[i] = (uint8_t)(i * 13);
+  }
+  memcpy(&b[0], "SHWT\1\0\1\0USER 1", 14);
+  memcpy(&b[32], "WOBBL\0\4\0", 8);
+  uint32_t n = 4 * 544, crc = sloopfmt::crc32(&b[SHRUB_BANK_DATA], n);
+  for (int i = 0; i < 4; i++) {
+    b[16 + i] = (uint8_t)(n >> 8 * i), b[20 + i] = (uint8_t)(crc >> 8 * i);
+  }
+  sh.seqs[0] = {1, 124, 0, 1, 0, 0, 0x40, 1, 0, 0xC0, 0x0B};
+  sh.seqs[3] = {1, 124, 0, 1, 0, 0, 0x40, 1, 24, 0xC0, 0x0B};
+  sh.drums = {1, 0, 0, 4, 2, 0};
+  for (int i = 0; i < 8; i++) {
+    sh.drums.insert(sh.drums.end(), {16, 0});
+  }
+  sh.drums.push_back(0);
+  sh.name = "MINE 1";
+  for (int i = 0; i < 128; i++) {
+    sh.map[i] = i >= 16 && i < 20 ? (uint16_t)(200 + i) : 0x3FFF;
+  }
+}
+
+static bool shrubAnswer(const uint8_t* b, uint32_t n) {
+  if (!sh.on || n < 7 || b[1] != 0x22 || b[2] != 0x24 || b[3] != 0x35 || b[4] < 0x20 || b[4] >= 0x30) {
+    return false;
+  }
+  if (sh.patch.empty()) {
+    shrubInit();
+  }
+  std::vector<uint8_t> a(b + 6, b + n - 1), r;
+  a.resize(std::max<size_t>(a.size(), 16));  // (so it's never read past its end)
+  size_t an = n - 7;
+  uint8_t cmd = b[4], rc = 0;
+  auto n14 = [](const uint8_t* p) { return (uint32_t)(p[0] | p[1] << 7); };
+  auto p14 = [&](uint32_t v) { r.insert(r.end(), {(uint8_t)(v & 0x7F), (uint8_t)(v >> 7 & 0x7F)}); };
+  auto name = [&](const std::string& s) {
+    for (size_t i = 0; i < 16; i++) {
+      r.push_back(i < s.size() ? (uint8_t)s[i] : 0);
+    }
+  };
+  auto piece = [&](const std::vector<uint8_t>& d, uint32_t at, uint32_t most) {
+    if (at < d.size()) {
+      sloopfmt::pack7(&d[at], std::min<size_t>(most, d.size() - at), r);
+    }
+  };
+  // something coming in in pieces: its length and CRC, then each piece in its place
+  auto begin = [&](size_t at) {
+    sh.inLen = n14(&a[at]), sh.inCrc = sloopfmt::u35(&a[at + 2]);
+    sh.in.clear();
+    rc = sh.inLen > SHRUB_RECORD_MAX;
+  };
+  auto data = [&](size_t at) {
+    auto d = sloopfmt::unpack7(&a[at + 2], an - at - 2);
+    rc = n14(&a[at]) != sh.in.size() || d.size() > 200;
+    if (!rc) {
+      sh.in.insert(sh.in.end(), d.begin(), d.end());
+    }
+  };
+  auto whole = [&] { return sh.in.size() == sh.inLen && sloopfmt::crc32(sh.in.data(), sh.in.size()) == sh.inCrc; };
+  auto slot = [&](int k, std::string& nm, int& cat) {
+    cat = k % SHRUB_CATEGORIES;
+    nm = shrubFactory(k);
+    return !sh.slots[k].empty() && shrubfmt::record(sh.slots[k], nm, cat);
+  };
+  auto filled = [&] {
+    uint32_t f = 0;
+    for (int k = 0; k < SHRUB_SEQS; k++) {
+      f |= (uint32_t)!sh.seqs[k].empty() << k;
+    }
+    r.insert(r.end(), {0, 127});
+    sloopfmt::u35(f, r);
+  };
+  std::string nm;
+  int cat;
+  switch (cmd) {
+    case 0x20:  // HELLO
+      p14(7), sloopfmt::u35(0x12345678, r), p14(318), p14(100), p14(128), p14(90), r.push_back(0);
+      for (char c : std::string("2.18")) {
+        r.push_back((uint8_t)c);
+      }
+      r.push_back(0);
+      break;
+    case 0x21:  // STATE
+      p14(sh.preset), p14(128), r.push_back((uint8_t)sh.category), r.push_back(1), name(sh.name);
+      p14((uint32_t)sh.patch.size()), p14(sh.gen), p14(124);
+      break;
+    case 0x22:  // GET_PATCH
+      p14(n14(&a[0])), p14((uint32_t)sh.patch.size()), p14(sh.gen), piece(sh.patch, n14(&a[0]), 256);
+      break;
+    case 0x23: {  // SET_PARAMS (a real one merges them: here they're only added)
+      auto d = sloopfmt::unpack7(&a[1], an - 1);
+      if (a[0] & 1) {
+        sh.patch.clear();
+      }
+      rc = d.size() > 256;
+      sh.patch.insert(sh.patch.end(), d.begin(), d.end());
+      p14(++sh.gen);
+      if (!(a[0] & 2)) {
+        hal::log("fake shrub: a patch of %u bytes, crc %08X", (unsigned)sh.patch.size(),
+                 (unsigned)sloopfmt::crc32(sh.patch.data(), sh.patch.size()));
+      }
+      break;
+    }
+    case 0x24:  // LOAD_PRESET
+      sh.preset = n14(&a[0]) & 127;
+      slot(sh.preset, sh.name, sh.category);
+      hal::log("fake shrub: preset %d, %s", sh.preset + 1, sh.name.c_str());
+      break;
+    case 0x25:  // LIST_PRESETS
+      p14(n14(&a[0])), p14(128);
+      for (uint32_t k = n14(&a[0]); k < 128 && k < n14(&a[0]) + a[2]; k++) {
+        bool user = slot(k, nm, cat);
+        r.insert(r.end(), {(uint8_t)cat, (uint8_t)user});
+        name(nm);
+      }
+      break;
+    case 0x26: {  // SAVE_PRESET
+      sh.name.assign((const char*)&a[2], strnlen((const char*)&a[2], 16));
+      sh.preset = a[0], sh.category = a[1];
+      sh.slots[a[0]] = shrubRecord(sh.name, a[1], sh.patch);
+      p14(a[0]), r.push_back(1);
+      hal::log("fake shrub: slot %d is %s", a[0] + 1, sh.name.c_str());
+      break;
+    }
+    case 0x28: {  // TABLES
+      const auto& d = sh.banks[a[0] % SHRUB_BANKS];
+      int count = d.empty() ? 0 : d[6];
+      r = {a[0], (uint8_t)count};
+      for (int i = 0; i < 8; i++) {
+        r.push_back(d.empty() ? 0 : d[8 + i]);
+      }
+      for (int k = 0; k < count; k++) {
+        r.insert(r.end(), &d[32 + 12 * k], &d[32 + 12 * k] + 6);
+        p14(d[38 + 12 * k]);
+      }
+      break;
+    }
+    case 0x29: {  // BANK_WRITE
+      auto d = sloopfmt::unpack7(&a[6], an - 6);
+      uint32_t at = sloopfmt::u35(&a[1]);
+      if (at == SHRUB_BANK_DATA) {
+        sh.banks[a[0] % SHRUB_BANKS].clear();
+        sh.bankIn.assign(SHRUB_BANK_DATA, 0);
+      }
+      rc = at != sh.bankIn.size();
+      if (!rc) {
+        sh.bankIn.insert(sh.bankIn.end(), d.begin(), d.end());
+      }
+      break;
+    }
+    case 0x2A: {  // BANK_COMMIT
+      auto d = sloopfmt::unpack7(&a[1], an - 1);
+      std::copy(d.begin(), d.end(), sh.bankIn.begin());
+      rc = d.size() != SHRUB_BANK_HEAD || !shrubfmt::bankGood(sh.bankIn);
+      if (!rc) {
+        sh.banks[a[0] % SHRUB_BANKS] = sh.bankIn;
+        hal::log("fake shrub: wavetable bank %d, %u bytes", a[0] + 1, (unsigned)sh.bankIn.size());
+      }
+      break;
+    }
+    case 0x2B:
+      sh.banks[a[0] % SHRUB_BANKS].clear();
+      hal::log("fake shrub: wavetable bank %d emptied", a[0] + 1);
+      break;
+    case 0x2C:  // SLOT
+      r = {a[0]};
+      if (a[0] == 0) {
+        int k = a[1] & 127;
+        bool user = slot(k, nm, cat);
+        r.insert(r.end(), {(uint8_t)k, (uint8_t)user, (uint8_t)cat});
+        name(nm), p14((uint32_t)sh.slots[k].size()), p14(n14(&a[2])), piece(sh.slots[k], n14(&a[2]), 200);
+      } else if (a[0] == 1) {
+        sh.inSlot = a[1] & 127;
+        begin(2);
+      } else if (a[0] == 2) {
+        data(1);
+      } else if (a[0] == 3) {
+        rc = !whole() || !shrubfmt::record(sh.in, nm, cat);
+        if (!rc) {
+          sh.slots[sh.inSlot] = sh.in;
+          hal::log("fake shrub: slot %d is %s (written)", sh.inSlot + 1, nm.c_str());
+        }
+      } else if (a[0] == 4) {
+        sh.slots[a[1] & 127].clear();
+        hal::log("fake shrub: slot %d is its factory preset", a[1] + 1);
+      } else {
+        rc = 1;
+      }
+      break;
+    case 0x2E: {  // BANK_READ
+      const auto& d = sh.banks[a[0] % SHRUB_BANKS];
+      r = {a[0]};
+      sloopfmt::u35(sloopfmt::u35(&a[1]), r), sloopfmt::u35((uint32_t)d.size(), r);
+      piece(d, sloopfmt::u35(&a[1]), 256);
+      break;
+    }
+    case 0x2F: {  // SYSTEM
+      r = {a[0]};
+      int k = a[1] % SHRUB_SEQS;
+      if (a[0] == 0) {
+        for (uint16_t v : sh.map) {
+          p14(v);
+        }
+      } else if (a[0] == 1) {
+        for (int i = 0; i < 128; i++) {
+          sh.map[i] = (uint16_t)n14(&a[1 + 2 * i]);
+        }
+        hal::log("fake shrub: a MIDI map");
+      } else if (a[0] == 5) {
+        sh.category = a[2];
+        sh.name.assign((const char*)&a[3], strnlen((const char*)&a[3], 16));
+      } else if (a[0] == 11) {
+        filled(), r.insert(r.end(), {0, 0}), p14(900), p14(0);
+      } else if (a[0] == 12) {
+        r.push_back((uint8_t)k), p14(0), p14((uint32_t)sh.seqs[k].size()), p14(n14(&a[2])), piece(sh.seqs[k], n14(&a[2]), 200);
+      } else if (a[0] == 13 && a[1] == 0) {
+        sh.inSlot = a[2] % SHRUB_SEQS;
+        begin(3);
+      } else if ((a[0] == 13 || a[0] == 18) && a[1] == 1) {
+        data(2);
+      } else if (a[0] == 13) {
+        rc = !whole();
+        if (!rc) {
+          sh.seqs[sh.inSlot] = sh.in;
+          hal::log("fake shrub: sequence %d, %u bytes", sh.inSlot + 1, (unsigned)sh.in.size());
+        }
+        r.push_back(1), filled();
+      } else if (a[0] == 14) {
+        r.push_back(1), filled();
+      } else if (a[0] == 15) {
+        sh.seqs[a[2] % SHRUB_SEQS].clear();
+        r.push_back(1), filled();
+      } else if (a[0] == 17) {
+        p14(0), p14((uint32_t)sh.drums.size()), p14(n14(&a[1])), piece(sh.drums, n14(&a[1]), 200);
+      } else if (a[0] == 18 && a[1] == 0) {
+        begin(2);
+      } else if (a[0] == 18) {
+        rc = !whole();
+        if (!rc) {
+          sh.drums = sh.in;
+          hal::log("fake shrub: drums, %u bytes", (unsigned)sh.in.size());
+        }
+        p14(0);
+      } else {
+        rc = 1;
+      }
+      break;
+    }
+    default:
+      rc = 2;
+  }
+  // (after a write of its flash: what's lost is only that it's done)
+  bool write = cmd == 0x26 || cmd == 0x2A || (cmd == 0x2C && a[0] >= 3);
+  if (write && chance(10)) {
+    hal::log("fake shrub: (does %02X, and doesn't say so)", cmd);
+    return true;
+  }
+  std::vector<uint8_t> m = {0xF0, 0x22, 0x24, 0x35, (uint8_t)(cmd + 0x10), b[5], rc};
+  if (!rc) {
+    m.insert(m.end(), r.begin(), r.end());
+  }
+  m.push_back(0xF7);
+  sendSysex(FM1, m.data(), (uint32_t)m.size());
+  return true;
+}
+
+void fake::shrubMode(bool on) {
+  sh.on = on;
+}
+
 void fake::sloopMode(bool on) {
   f.sloop = on;
 }
@@ -814,7 +1121,8 @@ static void fromHost(const uint8_t* b, uint32_t n) {
     ubootEnter();
   } else if (f.state == decltype(f.state)::RUN && f.fomajam && share(b, n)) {
   } else if (f.state == decltype(f.state)::RUN && f.sloop && sloopAnswer(b, n)) {
-  } else if (f.state == decltype(f.state)::RUN && !f.fomajam && !f.sloop && fm1::unframe(b, n, 0x23, req, sizeof req) == 8 &&
+  } else if (f.state == decltype(f.state)::RUN && shrubAnswer(b, n)) {
+  } else if (f.state == decltype(f.state)::RUN && !f.fomajam && !f.sloop && !sh.on && fm1::unframe(b, n, 0x23, req, sizeof req) == 8 &&
              req[0] == 5) {
     // the stock firmware's read: its current voice
     uint8_t reply[8 + 155], wire[256];

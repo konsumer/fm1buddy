@@ -1,5 +1,7 @@
 #include "sloop.h"
 
+// strings longer than 65535 characters (a full sample slot's base64 is over 100000)
+#define ARDUINOJSON_STRING_LENGTH_SIZE 4
 #include <ArduinoJson.h>
 #include <ctype.h>
 #include <dirent.h>

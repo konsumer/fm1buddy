@@ -17,6 +17,7 @@
 #include "kits.h"
 #include "memory.h"
 #include "midi.h"
+#include "shrub.h"
 #include "sloop.h"
 #include "songmidi.h"
 
@@ -656,6 +657,15 @@ void sounds::probe(int d, Speaks& out) {
         snprintf(out.slot[i].name, sizeof out.slot[i].name, "%s", slots[i].name.c_str());
       }
     }
+  }
+
+  shrub::Info shrubInfo;  // SHRUB's hello: only to one that said nothing so far
+  if (!out.stockVoice && !out.felucca && !shrub::info(d, shrubInfo, 1)) {
+    out.shrub = true;
+    out.proto = (uint8_t)std::min(shrubInfo.proto, 255);
+    snprintf(out.version, sizeof out.version, "SHRUB %s", shrubInfo.version.c_str());
+    hal::log("sounds: %d: %s, protocol %d", d, out.version, shrubInfo.proto);
+    return;
   }
 
   // its command 0 (connect), token 1: answered with command 0 | 64 and the same token

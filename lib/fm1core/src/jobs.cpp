@@ -19,6 +19,7 @@
 #include "memory.h"
 #include "midi.h"
 #include "settings.h"
+#include "shrub.h"
 #include "sloop.h"
 #include "uboot.h"
 
@@ -55,14 +56,15 @@ static void progress(uint32_t d, uint32_t t) {
 
 static const char* NAMES[] = {"none", "hub", "download", "scan", "join", "install", "probe", "send", "voice", "keep",
                               "restore", "export", "backup", "prepare", "recover", "sloop backup", "sloop restore",
-                              "sloop project", "sloop song", "sloop song in", "sloop samples", "identify", "check update", "firmware update", "update"};
+                              "sloop project", "sloop song", "sloop song in", "sloop samples", "shrub list",
+                              "shrub load", "shrub backup", "shrub restore", "shrub save", "shrub play", "shrub keep", "identify", "check update", "firmware update", "update"};
 static_assert(sizeof NAMES / sizeof *NAMES == UPDATE + 1, "a name for each job");
 
 // a conversation in SysEx with the FM-1: routing stops meanwhile (its replies aren't for the other devices, and a
 // keyboard that doesn't take them in holds up the USB for everyone; nothing else lands in the middle of a message)
 static bool talks(Kind k) {
   return k == PROBE || k == SEND || k == VOICE || k == KEEP || k == RESTORE ||
-         (k >= SLOOP_BACKUP && k <= SLOOP_SAMPLES);
+         (k >= SLOOP_BACKUP && k <= SHRUB_KEEP);
 }
 
 static bool start(Kind k, void (*fn)(void*)) {
@@ -1437,6 +1439,87 @@ bool jobs::sloopSongIn(int d, const std::string& file) {
 
 bool jobs::sloopSamples(int d, const std::string& source, int slot) {
   return sloopStart(SLOOP_SAMPLES, d, source, 0, slot);
+}
+
+// ------------------------------------------------------------------------------------------- SHRUB ---
+std::string jobs::note;
+std::vector<shrub::Preset> jobs::presets;
+int jobs::preset = -1;
+static std::string shrubFile;
+static int shrubSlot;
+
+static void shrubJob(void*) {
+  step = WORKING;
+  const char* e = 0;
+  saved.clear();
+  note.clear();
+  if (kind == SHRUB_LIST) {
+    doing = "Reading its presets";
+    e = shrub::presets(device, presets, preset);
+  } else if (kind == SHRUB_LOAD) {
+    doing = "Loading it";
+    e = shrub::load(device, shrubSlot);
+    if (!e) {
+      preset = shrubSlot;
+    }
+  } else if (kind == SHRUB_BACKUP) {
+    doing = "Saving its presets";
+    e = shrub::backup(device, saved, progress);
+  } else if (kind == SHRUB_RESTORE) {
+    doing = "Saving its presets, then loading";
+    e = shrub::restore(device, shrubFile, saved, progress);
+  } else if (kind == SHRUB_SAVE) {
+    doing = "Saving the sound";
+    e = shrub::save(device, saved, progress);
+  } else if (kind == SHRUB_PLAY) {
+    doing = "Loading the sound";
+    e = shrub::play(device, shrubFile, note, progress);
+  } else {
+    doing = "Keeping the sound";
+    e = shrub::keep(device, shrubSlot, note);
+  }
+  if (e) {
+    error = e;
+  }
+  finish(!e);
+}
+
+static bool shrubStart(Kind k, int d, const std::string& file = "", int slot = 0) {
+  if (running) {
+    return false;
+  }
+  device = d;
+  shrubFile = file;
+  shrubSlot = slot;
+  return start(k, shrubJob);
+}
+
+bool jobs::shrubList(int d) {
+  return shrubStart(SHRUB_LIST, d);
+}
+
+bool jobs::shrubLoad(int d, int slot) {
+  return shrubStart(SHRUB_LOAD, d, "", slot);
+}
+
+bool jobs::shrubBackup(int d) {
+  return shrubStart(SHRUB_BACKUP, d);
+}
+
+bool jobs::shrubRestore(int d, const std::string& file) {
+  return shrubStart(SHRUB_RESTORE, d, file);
+}
+
+bool jobs::shrubSave(int d) {
+  return shrubStart(SHRUB_SAVE, d);
+}
+
+bool jobs::shrubPlay(int d, const std::string& file) {
+  return shrubStart(SHRUB_PLAY, d, file);
+}
+
+bool jobs::shrubKeep(int d, int slot) {
+  return shrubStart(SHRUB_KEEP, d, "", slot);
 }
 
 std::string jobs::status() {

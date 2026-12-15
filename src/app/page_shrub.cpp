@@ -207,27 +207,26 @@ void ui::shrubPage(lv_obj_t* page) {
     return;
   }
   label(body, s->version, &lv_font_montserrat_14, t.text);
-  lv_obj_t* b = button(body, LV_SYMBOL_LIST "  Its presets", [](lv_event_t*) {
+  lv_obj_t* b = button(body, LV_SYMBOL_LIST "  Presets on the FM-1", [](lv_event_t*) {
     keeping = false;
     go(presetsPage);
   });
   lv_obj_add_state(b, LV_STATE_CHECKED);
   progressBox(body);
 
-  title(body, "Banks: all 128 presets");
-  button(body, LV_SYMBOL_SAVE "  Save its bank", [](lv_event_t*) { started(jobs::shrubBackup(soundsDev())); });
+  title(body, "Banks: all 128 presets (" SHRUB_DIR ")");
+  button(body, LV_SYMBOL_SAVE "  Save bank to SD", [](lv_event_t*) { started(jobs::shrubBackup(soundsDev())); });
   static std::vector<std::string> banks, sounds;
   banks = shrub::banks();
   fileList(body, banks, openBank);
 
-  title(body, "Sounds");
-  button(body, LV_SYMBOL_SAVE "  Save the sound it plays", [](lv_event_t*) { started(jobs::shrubSave(soundsDev())); });
+  title(body, "Sounds (" SHRUB_DIR ")");
+  button(body, LV_SYMBOL_SAVE "  Save current sound to SD", [](lv_event_t*) { started(jobs::shrubSave(soundsDev())); });
   sounds = shrub::patches();
   fileList(body, sounds, openSound);
   wrapped(body,
-          hal::sd() ? "In " SHRUB_DIR
-                      " on the SD card: SHRUB's own .shrubbank and .shrub files. Its web editor opens "
-                      "these, and its files go here too."
+          hal::sd() ? "SHRUB's own .shrubbank and .shrub files: SHRUB's web editor opens them, and its files go "
+                      "here too."
                     : "No SD card.",
           t.dim);
   live();
@@ -322,7 +321,7 @@ static void bankPage(lv_obj_t* page) {
   }
   wrapped(body, what.c_str(), good ? t.text : t.knob[0]);
   if (good && device(body)) {
-    lv_obj_t* r = button(body, LV_SYMBOL_UPLOAD "  Load it", [](lv_event_t* e) {
+    lv_obj_t* r = button(body, LV_SYMBOL_UPLOAD "  Load to FM-1", [](lv_event_t* e) {
       if (sure(e, "Sure? It replaces all 128")) {
         started(jobs::shrubRestore(soundsDev(), chosen));
       }
@@ -330,8 +329,8 @@ static void bankPage(lv_obj_t* page) {
     lv_obj_add_state(r, LV_STATE_CHECKED);
     progressBox(body);
     wrapped(body,
-            devText("All the FM-1's presets and wavetables are replaced by it (its MIDI map and drums too, if it has "
-                    "them). What the FM-1 has is saved first, to go back to.")
+            devText("All the FM-1's presets and wavetables are replaced by the file (its MIDI map and drums too, if it "
+                    "has them). What the FM-1 has is saved first, to go back to.")
                 .c_str(),
             t.dim);
   }
@@ -358,7 +357,7 @@ static void soundPage(lv_obj_t* page) {
       wrapped(body, devText("It's from SHRUB " + p.version + ", newer than the FM-1's: update that if it sounds wrong.").c_str(),
               t.knob[1]);
     }
-    lv_obj_t* r = button(body, LV_SYMBOL_PLAY "  Load it to play", [](lv_event_t*) { started(jobs::shrubPlay(soundsDev(), chosen)); });
+    lv_obj_t* r = button(body, LV_SYMBOL_PLAY "  Play now", [](lv_event_t*) { started(jobs::shrubPlay(soundsDev(), chosen)); });
     lv_obj_add_state(r, LV_STATE_CHECKED);
     progressBox(body);
     wrapped(body,
@@ -367,7 +366,7 @@ static void soundPage(lv_obj_t* page) {
                 .c_str(),
             t.dim);
     if (played == chosen && playedOn == mount()) {  // (else it's another sound that would be kept)
-      button(body, LV_SYMBOL_SAVE "  Keep it in a slot", [](lv_event_t*) {
+      button(body, LV_SYMBOL_SAVE "  Save to a preset slot", [](lv_event_t*) {
         keeping = true;
         asked = -1;
         go(presetsPage);

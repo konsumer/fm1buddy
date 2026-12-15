@@ -189,13 +189,12 @@ void ui::sloopPage(lv_obj_t* page) {
     return;
   }
   label(body, s->version, &lv_font_montserrat_14, t.text);
-  lv_obj_t* b = button(body, LV_SYMBOL_SAVE "  Back it up", backupTapped);
-  lv_obj_add_state(b, LV_STATE_CHECKED);
   progressBox(body);
 
   // the backups
   lv_obj_t* h = label(body, "Backups (" SLOOP_DIR ")", &lv_font_montserrat_14, t.text);
   lv_obj_set_style_pad_top(h, 6, 0);
+  button(body, LV_SYMBOL_SAVE "  Save backup to SD", backupTapped);
   static std::vector<std::string> files;
   files = sloop::backups();
   for (std::string& f : files) {
@@ -205,16 +204,16 @@ void ui::sloopPage(lv_obj_t* page) {
     label(r, LV_SYMBOL_RIGHT, &lv_font_montserrat_14, t.dim);
   }
   wrapped(body,
-          files.empty() ? (hal::sd() ? "None yet. They're SLOOP's own files: its web editor opens them, and its "
-                                       "backups go here too."
+          files.empty() ? (hal::sd() ? "None yet. SLOOP's own files: SLOOP's web editor opens them, and "
+                                       "its backups go here too."
                                      : "No SD card.")
-                        : "SLOOP's own files: its web editor opens them, and its backups go here too.",
+                        : "SLOOP's own files: SLOOP's web editor opens them, and its backups go here too.",
           t.dim);
 
   // the songs
   h = label(body, "Songs (" SLOOP_SONGS_DIR ")", &lv_font_montserrat_14, t.text);
   lv_obj_set_style_pad_top(h, 6, 0);
-  button(body, LV_SYMBOL_SAVE "  Save its song", songTapped);
+  button(body, LV_SYMBOL_SAVE "  Save song to SD", songTapped);
   static std::vector<std::string> songs;
   songs = sloop::songs();
   for (std::string& f : songs) {
@@ -224,8 +223,8 @@ void ui::sloopPage(lv_obj_t* page) {
     label(r, LV_SYMBOL_RIGHT, &lv_font_montserrat_14, t.dim);
   }
   wrapped(body,
-          hal::sd() ? "A song is the loop, the sections A-D and their order, in SLOOP's own .sloopsong file: its web "
-                      "editor's songs (Song & sections > Export this song) go here too."
+          hal::sd() ? "A song is the loop, the sections A-D and their order, in SLOOP's own .sloopsong file. Songs from "
+                      "SLOOP's web editor (Song & sections > Export this song) go here too."
                     : "No SD card.",
           t.dim);
 
@@ -249,7 +248,7 @@ void ui::slotsPage(lv_obj_t* page) {
   }
   label(body, s->version, &lv_font_montserrat_14, t.text);
   slotList(body, s);
-  wrapped(body, "Its SAMPLE engine plays them: pick USR1, USR2 ... as its sample set.", t.dim);
+  wrapped(body, "The SAMPLE engine plays them: pick USR1, USR2 ... as the sample set.", t.dim);
   showProgress();
   tick = showProgress;
   jobDone = jobEnded;
@@ -300,7 +299,7 @@ static void backupFilePage(lv_obj_t* page) {
   std::string why;
   if (!sloop::read(chosen, b, why)) {
     wrapped(body, why.c_str(), t.knob[0]);
-    button(body, LV_SYMBOL_TRASH "  Delete", deleteTapped);
+    button(body, LV_SYMBOL_TRASH "  Delete file", deleteTapped);
     return;
   }
   std::string from = b.firmware.empty() ? "?" : b.firmware;
@@ -312,13 +311,13 @@ static void backupFilePage(lv_obj_t* page) {
   if (!device(body)) {
     return;
   }
-  lv_obj_t* r = button(body, LV_SYMBOL_UPLOAD "  Restore all of it", restoreTapped);
+  lv_obj_t* r = button(body, LV_SYMBOL_UPLOAD "  Restore to FM-1", restoreTapped);
   lv_obj_add_state(r, LV_STATE_CHECKED);
-  wrapped(body, devText("Everything on the FM-1 is replaced by it. It's backed up first, to go back to.").c_str(), t.dim);
+  wrapped(body, devText("Everything on the FM-1 is replaced by the file. What the FM-1 has is saved first, to go back to.").c_str(), t.dim);
   progressBox(body);
 
   // its projects, one at a time
-  lv_obj_t* h = label(body, "Its projects, one at a time", &lv_font_montserrat_14, t.text);
+  lv_obj_t* h = label(body, "Projects, one at a time", &lv_font_montserrat_14, t.text);
   lv_obj_set_style_pad_top(h, 6, 0);
   for (int id : {0, 2, 3, 4, 5}) {
     const sloop::Object* o = b.get(id);
@@ -329,10 +328,10 @@ static void backupFilePage(lv_obj_t* page) {
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_t* l = line(row, sloop::objectName(id).c_str(), &lv_font_montserrat_16, t.text);
     lv_obj_set_flex_grow(l, 1);
-    button(row, "Load", projectTapped, (void*)(intptr_t)id);
+    button(row, "Load to FM-1", projectTapped, (void*)(intptr_t)id);
   }
   wrapped(body, devText("Load replaces that project on the FM-1 (the working project: what it plays now).").c_str(), t.dim);
-  lv_obj_t* d = button(body, LV_SYMBOL_TRASH "  Delete the backup", deleteTapped);
+  lv_obj_t* d = button(body, LV_SYMBOL_TRASH "  Delete file", deleteTapped);
   lv_obj_set_style_margin_top(d, 6, 0);
   showProgress();
   tick = showProgress;
@@ -341,7 +340,7 @@ static void backupFilePage(lv_obj_t* page) {
 
 // -------------------------------------------------------------------------------------------- a song ---
 static void songInTapped(lv_event_t* e) {
-  if (!sure(e, "Sure? It replaces its song")) {
+  if (!sure(e, "Sure? It replaces the song")) {
     return;
   }
   if (!jobs::sloopSongIn(soundsDev(), chosen)) {
@@ -373,7 +372,7 @@ static void songFilePage(lv_obj_t* page) {
   std::string why;
   if (!sloop::readSong(chosen, s, why)) {
     wrapped(body, why.c_str(), t.knob[0]);
-    button(body, LV_SYMBOL_TRASH "  Delete", deleteSongTapped);
+    button(body, LV_SYMBOL_TRASH "  Delete file", deleteSongTapped);
     return;
   }
   label(body, s.name.empty() ? chosen.c_str() : s.name.c_str(), &lv_font_montserrat_16, t.text);
@@ -386,15 +385,15 @@ static void songFilePage(lv_obj_t* page) {
   if (!device(body)) {
     return;
   }
-  lv_obj_t* r = button(body, LV_SYMBOL_UPLOAD "  Load it", songInTapped);
+  lv_obj_t* r = button(body, LV_SYMBOL_UPLOAD "  Load to FM-1", songInTapped);
   lv_obj_add_state(r, LV_STATE_CHECKED);
   wrapped(body,
-          devText("Its loop, sections A-D and their order replace the FM-1's (stop the song on it first). The song it "
-                  "has is saved first, to go back to.")
+          devText("The file's loop, sections A-D and their order replace the FM-1's (stop the song first). What "
+                  "the FM-1 has is saved first, to go back to.")
               .c_str(),
           t.dim);
   progressBox(body);
-  lv_obj_t* d = button(body, LV_SYMBOL_TRASH "  Delete the song", deleteSongTapped);
+  lv_obj_t* d = button(body, LV_SYMBOL_TRASH "  Delete file", deleteSongTapped);
   lv_obj_set_style_margin_top(d, 6, 0);
   showProgress();
   tick = showProgress;

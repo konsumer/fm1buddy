@@ -454,7 +454,7 @@ void ui::soundsPage(lv_obj_t* page) {
   pickDevice();
 
   // recording the FM-1's sound; all of its flash to the SD card, and back on one that doesn't start
-  navRow(body, LV_SYMBOL_IMAGE "  Big Screen", "its firmwares only", mirrorPage, t.dim);
+  navRow(body, LV_SYMBOL_IMAGE "  Big Screen", "supported firmware", mirrorPage, t.dim);
   navRow(body, LV_SYMBOL_AUDIO "  Record audio", record::recording() ? "recording" : "", recordPage, t.knob[0]);
   navRow(body, devText(LV_SYMBOL_SAVE "  Back up the FM-1").c_str(), "", backupPage, t.dim);
   navRow(body, LV_SYMBOL_WARNING "  Unbrick", devText("FM-1 won't start?").c_str(), recoverStartPage, t.dim);
@@ -526,13 +526,13 @@ void ui::soundsPage(lv_obj_t* page) {
 
     // what more it can do, by its firmware
     if (asked && speaks.sloop && speaks.proto >= 6) {
-      navRow(body, LV_SYMBOL_SAVE "  SLOOP", "backups, projects, samples", sloopPage, t.dim);
+      navRow(body, LV_SYMBOL_SAVE "  SLOOP", "backups, songs, samples", sloopPage, t.dim);
     } else if (asked && speaks.shrub && speaks.proto >= SHRUB_PROTOCOL) {
       navRow(body, LV_SYMBOL_AUDIO "  SHRUB", "presets, banks, sounds", shrubPage, t.dim);
     } else if (asked && speaks.infekt && speaks.proto >= INFEKT_PROTOCOL) {
       navRow(body, LV_SYMBOL_AUDIO "  InfeKt", "banks, backups, patches", infektPage, t.dim);
     } else if (asked && speaks.slots) {  // Felucca, and the firmwares built on it that kept its sample slots
-      navRow(body, LV_SYMBOL_AUDIO "  Samples", "its sample slots", slotsPage, t.dim);
+      navRow(body, LV_SYMBOL_AUDIO "  Samples", "sample slots", slotsPage, t.dim);
     } else if (asked && fm1::candidate(dev)) {
       std::string hint = speaks.sloop     ? "Backups, projects and sample slots need SLOOP 2.3 or later: update it from "
                                             "Firmware (the Hub has it)."
@@ -558,7 +558,7 @@ void ui::soundsPage(lv_obj_t* page) {
       lv_obj_add_state(rec, LV_STATE_CHECKED);
       button(row, "Cancel", cancelTapped);
     } else if (asked && speaks.stockVoice) {
-      lv_obj_t* b = button(row, "Save its voice", voiceTapped);
+      lv_obj_t* b = button(row, "Save voice", voiceTapped);
       if (jobs::running) {
         lv_obj_add_state(b, LV_STATE_DISABLED);
       }

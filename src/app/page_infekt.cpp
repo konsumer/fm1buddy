@@ -106,13 +106,13 @@ static void jobEnded() {
       msg += " (how it was is in " + jobs::saved + ")";
     }
   } else if (k == jobs::INFEKT_BACKUP) {
-    msg = jobs::saved.empty() ? "Its banks are empty: nothing to save." : "Saved as " INFEKT_DIR "/" + jobs::saved + ".";
+    msg = jobs::saved.empty() ? "The banks are empty: nothing to save." : "Saved as " INFEKT_DIR "/" + jobs::saved + ".";
   } else if (k == jobs::INFEKT_SAVE) {
     msg = "Saved as " INFEKT_DIR "/" + jobs::saved + ".";
   } else if (k == jobs::INFEKT_RESTORE || k == jobs::INFEKT_LOAD) {
     msg = "Loaded." + firstSaved();
   } else if (k == jobs::INFEKT_PLAY) {
-    msg = devText("It's on the FM-1: play it. Its SAVE keeps it.");
+    msg = devText("It's on the FM-1: play it. The FM-1's SAVE keeps it.");
   }
   if (k == jobs::INFEKT_NAMES) {
     listed = jobs::ok ? mount() : 0;
@@ -183,19 +183,21 @@ static void title(lv_obj_t* body, const char* text) {
 void ui::infektPage(lv_obj_t* page) {
   const Theme& t = theme();
   lv_obj_t* body = begin(page, "InfeKt", infektPage, soundsPage);
-  if (!device(body)) {
+  const sounds::Speaks* s = device(body);
+  if (!s) {
     return;
   }
-  lv_obj_t* b = button(body, LV_SYMBOL_LIST "  Its banks", [](lv_event_t*) {
+  label(body, s->version, &lv_font_montserrat_14, t.text);
+  lv_obj_t* b = button(body, LV_SYMBOL_LIST "  Banks on the FM-1", [](lv_event_t*) {
     first = 0;
     go(banksPage);
   });
   lv_obj_add_state(b, LV_STATE_CHECKED);
   progressBox(body);
-  button(body, LV_SYMBOL_SAVE "  Back up its banks", [](lv_event_t*) { started(jobs::infektBackup(soundsDev())); });
-  button(body, LV_SYMBOL_SAVE "  Save the sound it plays", [](lv_event_t*) { started(jobs::infektSave(soundsDev())); });
 
-  title(body, "Files");
+  title(body, "Backups and patches (" INFEKT_DIR ")");
+  button(body, LV_SYMBOL_SAVE "  Save backup to SD", [](lv_event_t*) { started(jobs::infektBackup(soundsDev())); });
+  button(body, LV_SYMBOL_SAVE "  Save current patch to SD", [](lv_event_t*) { started(jobs::infektSave(soundsDev())); });
   static std::vector<std::string> files;
   files = infekt::files();
   for (std::string& f : files) {
@@ -205,9 +207,8 @@ void ui::infektPage(lv_obj_t* page) {
     label(r, LV_SYMBOL_RIGHT, &lv_font_montserrat_14, t.dim);
   }
   wrapped(body,
-          hal::sd() ? "In " INFEKT_DIR
-                      " on the SD card: .syx and .mid files of InfeKt or Virus patches. InfeKt's web page opens "
-                      "the backups made here, and its files go here too."
+          hal::sd() ? ".syx and .mid files of InfeKt or Virus patches. InfeKt's web page opens the backups saved "
+                      "here, and its files go here too."
                     : "No SD card.",
           t.dim);
   live();
@@ -227,7 +228,7 @@ static void turnPage(lv_event_t* e) {
 
 static void banksPage(lv_obj_t* page) {
   const Theme& t = theme();
-  lv_obj_t* body = begin(page, "Its banks", banksPage, infektPage);
+  lv_obj_t* body = begin(page, "Banks on the FM-1", banksPage, infektPage);
   if (!device(body)) {
     return;
   }
@@ -254,7 +255,7 @@ static void banksPage(lv_obj_t* page) {
     lv_obj_set_width(at, 40);
     line(r, n.empty() ? "-" : n.c_str(), &lv_font_montserrat_16, n.empty() ? t.dim : t.text);
   }
-  wrapped(body, devText("Play them from the FM-1. A file's patches go into a bank from its page (Files).").c_str(), t.dim);
+  wrapped(body, devText("Play them from the FM-1. To load a file's patches into a bank, tap the file.").c_str(), t.dim);
   live();
 }
 
@@ -299,7 +300,7 @@ static void filePage(lv_obj_t* page) {
     bool isBackup = infektfmt::backup(f, banks, why);
     if (device(body)) {
       if (isBackup) {
-        lv_obj_t* r = button(body, LV_SYMBOL_UPLOAD "  Restore it", [](lv_event_t* e) {
+        lv_obj_t* r = button(body, LV_SYMBOL_UPLOAD "  Restore to FM-1", [](lv_event_t* e) {
           if (sure(e, "Sure? It replaces those slots")) {
             started(jobs::infektRestore(soundsDev(), chosen));
           }
@@ -325,7 +326,7 @@ static void filePage(lv_obj_t* page) {
         static char ask[64];
         snprintf(ask, sizeof ask, "Sure? It replaces %s-%s", infektfmt::slotName(bank, lo).c_str(),
                  infektfmt::slotName(bank, hi).c_str());
-        snprintf(text, sizeof text, LV_SYMBOL_UPLOAD "  Load into bank %c", infektfmt::letter(bank));
+        snprintf(text, sizeof text, LV_SYMBOL_UPLOAD "  Load to bank %c", infektfmt::letter(bank));
         lv_obj_t* r = button(body, text, [](lv_event_t* e) {
           if (sure(e, ask)) {
             started(jobs::infektLoad(soundsDev(), chosen, bank));
@@ -333,7 +334,7 @@ static void filePage(lv_obj_t* page) {
         });
         lv_obj_add_state(r, LV_STATE_CHECKED);
         progressBox(body);
-        std::string note = "Its patches go into " + infektfmt::slotName(bank, lo) + "-" + infektfmt::slotName(bank, hi);
+        std::string note = "Patches go into " + infektfmt::slotName(bank, lo) + "-" + infektfmt::slotName(bank, hi);
         if (n < (int)f.patches.size()) {
           note += " (" + std::to_string(f.patches.size() - n) + " don't fit)";
         }
@@ -341,7 +342,7 @@ static void filePage(lv_obj_t* page) {
         wrapped(body, devText(note).c_str(), t.dim);
       }
 
-      title(body, "Its patches: tap one to play it");
+      title(body, "Patches: tap one to play it now");
       int n = (int)f.patches.size();
       if (first >= n) {
         first = 0;

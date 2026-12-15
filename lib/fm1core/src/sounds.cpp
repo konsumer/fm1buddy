@@ -673,7 +673,7 @@ void sounds::probe(int d, Speaks& out) {
   if (!out.stockVoice && !out.felucca && !infekt::info(d, infektVersion, 1)) {
     out.infekt = true;
     out.proto = (uint8_t)std::min(infektVersion, 255);
-    snprintf(out.version, sizeof out.version, "InfeKt");
+    snprintf(out.version, sizeof out.version, "InfeKt, protocol %d", infektVersion);
     hal::log("sounds: %d: InfeKt, protocol %d", d, infektVersion);
     return;
   }

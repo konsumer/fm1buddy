@@ -6,7 +6,8 @@
 //
 // Any firmware: a .syx file is sent as it is, and whatever the device sends is recorded into one (most firmwares that
 // can send their sounds do it from a menu on the device). On top of that, what the device's firmware speaks is asked
-// (probe): the stock firmware's voice read, Felucca's editor protocol, M-VAVE Open's; each gets more later.
+// (probe): the stock firmware's voice read, Felucca's editor protocol, SHRUB's, InfeKt's, M-VAVE Open's; each gets
+// more later.
 #pragma once
 
 #include <stdint.h>
@@ -35,8 +36,9 @@ struct Speaks {
     uint8_t zones;  // 0: empty
     char name[9];
   } slot[4];
-  bool shrub;  // it's SHRUB (shrub.h), its version and protocol in version and proto
-  bool share;  // it shares a block (a foma firmware: fomajam's song)
+  bool shrub;   // it's SHRUB (shrub.h), its version and protocol in version and proto
+  bool infekt;  // it's InfeKt (infekt.h), its protocol in proto
+  bool share;   // it shares a block (a foma firmware: fomajam's song)
   uint32_t shareSize;
   char app[17], appVersion[9];  // the firmware that shares ("FOMAJAM", "0.1")
 };

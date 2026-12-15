@@ -14,6 +14,7 @@
 #include "catalog.h"
 #include "fm1.h"
 #include "hal.h"
+#include "infekt.h"
 #include "kits.h"
 #include "memory.h"
 #include "midi.h"
@@ -665,6 +666,15 @@ void sounds::probe(int d, Speaks& out) {
     out.proto = (uint8_t)std::min(shrubInfo.proto, 255);
     snprintf(out.version, sizeof out.version, "SHRUB %s", shrubInfo.version.c_str());
     hal::log("sounds: %d: %s, protocol %d", d, out.version, shrubInfo.proto);
+    return;
+  }
+
+  int infektVersion;  // InfeKt's page's hello
+  if (!out.stockVoice && !out.felucca && !infekt::info(d, infektVersion, 1)) {
+    out.infekt = true;
+    out.proto = (uint8_t)std::min(infektVersion, 255);
+    snprintf(out.version, sizeof out.version, "InfeKt");
+    hal::log("sounds: %d: InfeKt, protocol %d", d, infektVersion);
     return;
   }
 

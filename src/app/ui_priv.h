@@ -96,6 +96,7 @@ void soundsReprobe();                  // ask it again (after something changed 
 void soundsProbed();                   // a probe ended: what it said
 void sloopPage(lv_obj_t* page);        // SLOOP: backups, projects, sample slots
 void shrubPage(lv_obj_t* page);        // SHRUB: presets, banks, sounds
+void infektPage(lv_obj_t* page);       // InfeKt: banks, backups, patches
 void slotsPage(lv_obj_t* page);        // Felucca and the firmwares built on it: sample slots
 void syxPage(lv_obj_t* page);          // a .syx
 void setupPage(lv_obj_t* page);        // a setup

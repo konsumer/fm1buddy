@@ -8,42 +8,49 @@
 
 #include "catalog.h"
 #include "hal.h"
+#include "infekt.h"
 #include "shrub.h"
 #include "sounds.h"
 
 namespace jobs {
 enum Kind { NONE,
-            HUB,            // update the Hub's list
-            DOWNLOAD,       // a Hub firmware to /fm1
-            SCAN,           // the Wi-Fi networks
-            JOIN,           // try a Wi-Fi network (Settings)
-            INSTALL,        // a firmware on the FM-1 (downloaded first, from the Hub, if it isn't on the SD card)
-            PROBE,          // what a device's firmware speaks (sounds.h)
-            SEND,           // a .syx to a device
-            VOICE,          // the stock firmware's current voice to the SD card
-            KEEP,           // what a firmware shares (fomajam's song) into a new setup
-            RESTORE,        // a setup back to it
-            EXPORT,         // a setup's patterns as MIDI files, its kits as .wav files
-            BACKUP,         // all of the FM-1's flash to the SD card (through its boot loader: uboot.h)
-            PREPARE,        // recovery: what goes on it is kept, then the board restarts into recovery mode
-            RECOVER,        // recovery mode: a firmware or a backup onto the FM-1, through its boot loader
-            SLOOP_BACKUP,   // SLOOP: a backup of it, in SLOOP's file (sloop.h)
-            SLOOP_RESTORE,  // SLOOP: a backup onto it (backed up first)
-            SLOOP_PROJECT,  // SLOOP: one project of a backup onto it
-            SLOOP_SONG,     // SLOOP: its song to a .sloopsong file
-            SLOOP_SONG_IN,  // SLOOP: a .sloopsong file onto it (its song saved first)
-            SLOOP_SAMPLES,  // SLOOP: .wav files into a sample slot
-            SHRUB_LIST,     // SHRUB: its presets (shrub.h)
-            SHRUB_LOAD,     // SHRUB: one of them, to play
-            SHRUB_BACKUP,   // SHRUB: all of them to a .shrubbank file
-            SHRUB_RESTORE,  // SHRUB: a .shrubbank file onto it (backed up first)
-            SHRUB_SAVE,     // SHRUB: the sound it plays to a .shrub file
-            SHRUB_PLAY,     // SHRUB: a .shrub file onto it, to play
-            SHRUB_KEEP,     // SHRUB: the sound it plays into a slot
-            IDENTIFY,       // the FM-1's chip, through its boot loader, and back (uboot::lastChip)
-            CHECK_UPDATE,   // fm1buddy's newest release, from the installer page (updateTag)
-            FW_UPDATE,      // a firmware on the SD card replaced by its newer one from the Hub
-            UPDATE };       // fm1buddy's newest release onto this board (then it restarts)
+            HUB,             // update the Hub's list
+            DOWNLOAD,        // a Hub firmware to /fm1
+            SCAN,            // the Wi-Fi networks
+            JOIN,            // try a Wi-Fi network (Settings)
+            INSTALL,         // a firmware on the FM-1 (downloaded first, from the Hub, if it isn't on the SD card)
+            PROBE,           // what a device's firmware speaks (sounds.h)
+            SEND,            // a .syx to a device
+            VOICE,           // the stock firmware's current voice to the SD card
+            KEEP,            // what a firmware shares (fomajam's song) into a new setup
+            RESTORE,         // a setup back to it
+            EXPORT,          // a setup's patterns as MIDI files, its kits as .wav files
+            BACKUP,          // all of the FM-1's flash to the SD card (through its boot loader: uboot.h)
+            PREPARE,         // recovery: what goes on it is kept, then the board restarts into recovery mode
+            RECOVER,         // recovery mode: a firmware or a backup onto the FM-1, through its boot loader
+            SLOOP_BACKUP,    // SLOOP: a backup of it, in SLOOP's file (sloop.h)
+            SLOOP_RESTORE,   // SLOOP: a backup onto it (backed up first)
+            SLOOP_PROJECT,   // SLOOP: one project of a backup onto it
+            SLOOP_SONG,      // SLOOP: its song to a .sloopsong file
+            SLOOP_SONG_IN,   // SLOOP: a .sloopsong file onto it (its song saved first)
+            SLOOP_SAMPLES,   // SLOOP: .wav files into a sample slot
+            SHRUB_LIST,      // SHRUB: its presets (shrub.h)
+            SHRUB_LOAD,      // SHRUB: one of them, to play
+            SHRUB_BACKUP,    // SHRUB: all of them to a .shrubbank file
+            SHRUB_RESTORE,   // SHRUB: a .shrubbank file onto it (backed up first)
+            SHRUB_SAVE,      // SHRUB: the sound it plays to a .shrub file
+            SHRUB_PLAY,      // SHRUB: a .shrub file onto it, to play
+            SHRUB_KEEP,      // SHRUB: the sound it plays into a slot
+            INFEKT_NAMES,    // InfeKt: a bank's names (infekt.h)
+            INFEKT_BACKUP,   // InfeKt: all its banks to a .syx file
+            INFEKT_RESTORE,  // InfeKt: a backup onto it (backed up first)
+            INFEKT_LOAD,     // InfeKt: a file's patches into a bank (backed up first)
+            INFEKT_PLAY,     // InfeKt: a file's patch, to play
+            INFEKT_SAVE,     // InfeKt: the sound it plays to a .syx file
+            IDENTIFY,        // the FM-1's chip, through its boot loader, and back (uboot::lastChip)
+            CHECK_UPDATE,    // fm1buddy's newest release, from the installer page (updateTag)
+            FW_UPDATE,       // a firmware on the SD card replaced by its newer one from the Hub
+            UPDATE };        // fm1buddy's newest release onto this board (then it restarts)
 enum Step { IDLE,
             JOINING,
             FETCHING,
@@ -66,7 +73,7 @@ enum Step { IDLE,
             SAVING,          // RECOVER: its flash as it was, to the SD card
             WRITING_FLASH,   // RECOVER: the sectors that differ (done, total)
             CHECKING_FLASH,  // RECOVER: all of it read again
-            WORKING,         // SLOOP_*, SHRUB_*: doing (done, total)
+            WORKING,         // SLOOP_*, SHRUB_*, INFEKT_*: doing (done, total)
             UPDATING };      // UPDATE: writing it into the other app slot (done, total)
 
 // The flash map (BACKUP, RECOVER): the FM-1's flash a 4 KiB sector at a time, what's on it and what happened to it, as
@@ -113,10 +120,14 @@ extern std::string saved;                   // VOICE: the file it went into; KEE
                                             // backup's file; SLOOP_BACKUP: the backup; SLOOP_RESTORE: the backup made first; SLOOP_SONG: the
                                             // song file; SLOOP_SONG_IN: the song saved first; DOWNLOAD, INSTALL, FW_UPDATE: its file
                                             // in /fm1 (another name, if the Hub's was another firmware's on the SD card);
-                                            // SHRUB_BACKUP, SHRUB_SAVE: the file; SHRUB_RESTORE: the bank saved first
+                                            // SHRUB_BACKUP, SHRUB_SAVE: the file; SHRUB_RESTORE: the bank saved first;
+                                            // INFEKT_BACKUP, INFEKT_SAVE: the file; INFEKT_RESTORE, INFEKT_LOAD: the
+                                            // backup made first ("" if its banks were empty)
 extern std::string note;                    // SHRUB_PLAY, SHRUB_KEEP: what to know about how it went ("": nothing)
 extern std::vector<shrub::Preset> presets;  // SHRUB_LIST: its presets, and which it plays
 extern int preset;
+extern std::vector<std::string> bankNames;  // INFEKT_NAMES: the bank's (bankOf), "" an empty slot
+extern int bankOf;
 
 // DOWNLOAD, INSTALL, FW_UPDATE failed only because the file isn't the one the Hub lists (its sha256 is another: the
 // maker replaced it, say). It's whole, and for the same device: the same job with found, which has the size and sha256
@@ -168,6 +179,14 @@ bool shrubRestore(int d, const std::string& file);
 bool shrubSave(int d);
 bool shrubPlay(int d, const std::string& file);
 bool shrubKeep(int d, int slot);
+// InfeKt (infekt.h), on device d: a bank's names (0..5); all its banks to a file, and a backup (in /infekt) back; a
+// file's patches into a bank; a file's patch k to play; the sound it plays to a file
+bool infektNames(int d, int bank);
+bool infektBackup(int d);
+bool infektRestore(int d, const std::string& file);
+bool infektLoad(int d, const std::string& file, int bank);
+bool infektPlay(int d, const std::string& file, int k);
+bool infektSave(int d);
 // fm1buddy itself: its newest release for this board (FM1BUDDY_BIN), from the installer page. After CHECK_UPDATE:
 // updateTag is the newer release's tag, "" if this is the newest (or there's none for this board)
 bool checkUpdate();

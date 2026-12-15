@@ -14,6 +14,7 @@
 
 #include "fm1.h"
 #include "hal.h"
+#include "infektfmt.h"
 #include "mflr_loader.h"
 #include "midi.h"
 #include "shrubfmt.h"
@@ -886,6 +887,163 @@ static bool shrubAnswer(const uint8_t* b, uint32_t n) {
   return true;
 }
 
+// ------------------------------------------------------------------------------------------- InfeKt ---
+// InfeKt's bank protocol (infekt.h), as much as fm1buddy uses: six banks of 128 patches (a few filled, one with an
+// extension), the sound it plays, an upload into a bank, a patch out, a bank's names. With faults, it now and then
+// loses a reply
+static struct {
+  bool on = false;
+  std::vector<uint8_t> slots[INFEKT_BANKS][INFEKT_SLOTS], exts[INFEKT_BANKS][INFEKT_SLOTS], edit, editExt;
+  int armed = -1, got = 0, saved = 0;
+  int lastSingle = -1;  // not armed: the program of the single that came last (its extension may follow)
+} ik;
+
+static std::vector<uint8_t> infektPatch(const std::string& name, int seed) {
+  std::vector<uint8_t> d(INFEKT_PATCH);
+  for (int i = 0; i < INFEKT_PATCH; i++) {
+    d[i] = (uint8_t)((i * 5 + seed) & 0x7F);
+  }
+  memset(&d[240], ' ', 10);
+  memcpy(&d[240], name.data(), std::min<size_t>(name.size(), 10));
+  return d;
+}
+
+static void infektInit() {
+  for (int k : {0, 1, 2, 9, 127}) {
+    ik.slots[0][k] = infektPatch("BASS " + std::to_string(k + 1), k);
+  }
+  for (int k = 0; k < 20; k++) {
+    ik.slots[1][k] = infektPatch("PAD " + std::to_string(k + 1), 50 + k);
+  }
+  ik.exts[1][3] = {0, 0, 100, 64, 0, 0, 0, 57, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5};
+  ik.exts[1][3][0] = 90;  // (the shimmer on)
+  ik.edit = infektPatch("SIM LEAD", 7);
+}
+
+static void infektSay(uint8_t cmd, std::vector<uint8_t> args) {
+  if (chance(4)) {
+    hal::log("fake infekt: (a reply to %02X lost)", cmd);
+    return;
+  }
+  std::vector<uint8_t> m = infektfmt::message(cmd, args);
+  sendSysex(FM1, m.data(), (uint32_t)m.size());
+}
+
+static void infektSend(const std::vector<uint8_t>& m) {
+  sendSysex(FM1, m.data(), (uint32_t)m.size());
+}
+
+static bool infektAnswer(const uint8_t* b, uint32_t n) {
+  if (!ik.on) {
+    return false;
+  }
+  if (ik.edit.empty()) {
+    infektInit();
+  }
+  if (n >= 6 && b[1] == 0x7D && b[2] == 0x42 && b[3] == 0x55) {
+    uint8_t cmd = b[4];
+    std::vector<uint8_t> a(b + 5, b + n - 1);
+    a.resize(std::max<size_t>(a.size(), 4));
+    if (cmd == 0x01) {
+      infektSay(0x41, {4});
+    } else if (cmd == 0x02) {
+      if (a[0] >= INFEKT_BANKS) {
+        infektSay(0x42, {0x7F, 2});
+      } else {
+        ik.armed = a[0], ik.got = ik.saved = 0;
+        hal::log("fake infekt: bank %c armed for %d", 'A' + a[0], a[1] << 7 | a[2]);
+        infektSay(0x42, {a[0], 0});
+      }
+    } else if (cmd == 0x03 || cmd == 0x04) {
+      int bk = ik.armed;
+      ik.armed = -1;
+      if (bk >= 0) {
+        hal::log("fake infekt: bank %c written, %d", 'A' + bk, ik.saved);
+      }
+      infektSay(0x43, {(uint8_t)(bk < 0 ? 0x7F : bk), (uint8_t)(ik.saved >> 7), (uint8_t)(ik.saved & 0x7F), 0});
+    } else if (cmd == 0x05) {
+      int bk = a[0], sl = a[1];
+      const std::vector<uint8_t>*d = 0, *x = 0;
+      uint8_t st = 0, bb = (uint8_t)(1 + bk), pp = (uint8_t)sl;
+      if (bk == INFEKT_EDIT) {
+        d = &ik.edit, x = &ik.editExt, bb = 0, pp = 0x40;
+      } else if (bk >= INFEKT_BANKS || sl >= INFEKT_SLOTS) {
+        st = 2;
+      } else if (ik.slots[bk][sl].empty()) {
+        st = 1;
+      } else {
+        d = &ik.slots[bk][sl], x = &ik.exts[bk][sl];
+      }
+      if (d) {
+        infektSend(infektfmt::single(d->data(), pp, bb));
+        if (!x->empty()) {
+          infektSend(infektfmt::extension(*x, pp, bb));
+        }
+      }
+      infektSay(0x53, {(uint8_t)bk, (uint8_t)sl, st, (uint8_t)(d && !x->empty())});
+    } else if (cmd == 0x07) {
+      int bk = a[0];
+      for (int part = 0; part < 4; part++) {
+        std::vector<uint8_t> r = {(uint8_t)bk, (uint8_t)part, (uint8_t)(bk < INFEKT_BANKS ? 0 : 2)};
+        if (bk >= INFEKT_BANKS) {
+          infektSay(0x54, r);
+          break;
+        }
+        for (int k = part * 32; k < part * 32 + 32; k++) {
+          const auto& d = ik.slots[bk][k];
+          r.push_back(!d.empty());
+          for (int i = 0; i < 10; i++) {
+            r.push_back(d.empty() ? 0 : d[240 + i] & 0x7F);
+          }
+        }
+        std::vector<uint8_t> m = infektfmt::message(0x54, r);  // (never lost: the last one is what's waited for)
+        sendSysex(FM1, m.data(), (uint32_t)m.size());
+      }
+    }
+    return true;
+  }
+  if (n >= 9 && b[1] == 0x00 && b[2] == 0x20 && b[3] == 0x33 && b[4] == 0x01 && b[6] == 0x10) {
+    uint8_t pp = b[8], st = n != INFEKT_SINGLE ? 2 : infektfmt::sum(b) != b[265] ? 1
+                                                                                 : 0;
+    std::vector<uint8_t> d(b + 9, b + 9 + (n >= INFEKT_SINGLE ? INFEKT_PATCH : 0));
+    if (!st && ik.armed >= 0) {
+      ik.slots[ik.armed][pp] = d;
+      ik.exts[ik.armed][pp].clear();
+      ik.saved++;
+      hal::log("fake infekt: %s is %s", infektfmt::slotName(ik.armed, pp).c_str(), infektfmt::nameOf(d.data()).c_str());
+    } else if (!st) {
+      ik.edit = d;
+      ik.editExt.clear();
+      ik.lastSingle = pp;
+      hal::log("fake infekt: playing %s", infektfmt::nameOf(d.data()).c_str());
+    }
+    infektSay(0x50, {pp, st, (uint8_t)(ik.armed >= 0 ? 1 + ik.armed : 0)});
+    return true;
+  }
+  int bb, pp;
+  std::vector<uint8_t> x;
+  if (n >= 10 && b[1] == 0x7D && b[2] == 0x49 && b[3] == 0x58) {
+    uint8_t st = 0;
+    if (!infektfmt::parseExtension(b, n, bb, pp, x)) {
+      st = 1;
+    } else if (ik.armed >= 0) {
+      ik.exts[ik.armed][pp] = x;
+    } else if (pp == ik.lastSingle) {
+      ik.editExt = x;
+    } else {
+      st = 4;
+    }
+    hal::log("fake infekt: an extension for %d (%u)", pp, st);
+    infektSay(0x51, {(uint8_t)pp, st, (uint8_t)(ik.armed >= 0 ? 1 + ik.armed : 0)});
+    return true;
+  }
+  return false;
+}
+
+void fake::infektMode(bool on) {
+  ik.on = on;
+}
+
 void fake::shrubMode(bool on) {
   sh.on = on;
 }
@@ -1122,7 +1280,8 @@ static void fromHost(const uint8_t* b, uint32_t n) {
   } else if (f.state == decltype(f.state)::RUN && f.fomajam && share(b, n)) {
   } else if (f.state == decltype(f.state)::RUN && f.sloop && sloopAnswer(b, n)) {
   } else if (f.state == decltype(f.state)::RUN && shrubAnswer(b, n)) {
-  } else if (f.state == decltype(f.state)::RUN && !f.fomajam && !f.sloop && !sh.on && fm1::unframe(b, n, 0x23, req, sizeof req) == 8 &&
+  } else if (f.state == decltype(f.state)::RUN && infektAnswer(b, n)) {
+  } else if (f.state == decltype(f.state)::RUN && !f.fomajam && !f.sloop && !sh.on && !ik.on && fm1::unframe(b, n, 0x23, req, sizeof req) == 8 &&
              req[0] == 5) {
     // the stock firmware's read: its current voice
     uint8_t reply[8 + 155], wire[256];

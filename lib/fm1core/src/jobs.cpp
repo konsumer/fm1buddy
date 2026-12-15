@@ -57,14 +57,15 @@ static void progress(uint32_t d, uint32_t t) {
 static const char* NAMES[] = {"none", "hub", "download", "scan", "join", "install", "probe", "send", "voice", "keep",
                               "restore", "export", "backup", "prepare", "recover", "sloop backup", "sloop restore",
                               "sloop project", "sloop song", "sloop song in", "sloop samples", "shrub list",
-                              "shrub load", "shrub backup", "shrub restore", "shrub save", "shrub play", "shrub keep", "identify", "check update", "firmware update", "update"};
+                              "shrub load", "shrub backup", "shrub restore", "shrub save", "shrub play", "shrub keep",
+                              "infekt names", "infekt backup", "infekt restore", "infekt load", "infekt play", "infekt save", "identify", "check update", "firmware update", "update"};
 static_assert(sizeof NAMES / sizeof *NAMES == UPDATE + 1, "a name for each job");
 
 // a conversation in SysEx with the FM-1: routing stops meanwhile (its replies aren't for the other devices, and a
 // keyboard that doesn't take them in holds up the USB for everyone; nothing else lands in the middle of a message)
 static bool talks(Kind k) {
   return k == PROBE || k == SEND || k == VOICE || k == KEEP || k == RESTORE ||
-         (k >= SLOOP_BACKUP && k <= SHRUB_KEEP);
+         (k >= SLOOP_BACKUP && k <= INFEKT_SAVE);
 }
 
 static bool start(Kind k, void (*fn)(void*)) {
@@ -1520,6 +1521,80 @@ bool jobs::shrubPlay(int d, const std::string& file) {
 
 bool jobs::shrubKeep(int d, int slot) {
   return shrubStart(SHRUB_KEEP, d, "", slot);
+}
+
+// ------------------------------------------------------------------------------------------ InfeKt ---
+std::vector<std::string> jobs::bankNames;
+int jobs::bankOf = -1;
+static std::string infektFile;
+static int infektArg;
+
+static void infektJob(void*) {
+  step = WORKING;
+  const char* e = 0;
+  saved.clear();
+  if (kind == INFEKT_NAMES) {
+    doing = "Reading its bank";
+    bankNames.clear();
+    e = infekt::names(device, infektArg, bankNames);
+    bankOf = e ? -1 : infektArg;
+  } else if (kind == INFEKT_BACKUP) {
+    doing = "Saving its banks";
+    e = infekt::backup(device, saved, progress);
+  } else if (kind == INFEKT_RESTORE) {
+    doing = "Saving its banks, then loading";
+    e = infekt::restore(device, infektFile, saved, progress);
+  } else if (kind == INFEKT_LOAD) {
+    doing = "Saving its banks, then loading";
+    e = infekt::load(device, infektFile, infektArg, saved, progress);
+  } else if (kind == INFEKT_PLAY) {
+    doing = "Loading the sound";
+    e = infekt::play(device, infektFile, infektArg);
+  } else {
+    doing = "Saving the sound";
+    e = infekt::save(device, saved);
+  }
+  if (kind == INFEKT_RESTORE || kind == INFEKT_LOAD) {
+    bankOf = -1;  // (its banks changed: read again)
+  }
+  if (e) {
+    error = e;
+  }
+  finish(!e);
+}
+
+static bool infektStart(Kind k, int d, const std::string& file = "", int arg = 0) {
+  if (running) {
+    return false;
+  }
+  device = d;
+  infektFile = file;
+  infektArg = arg;
+  return start(k, infektJob);
+}
+
+bool jobs::infektNames(int d, int bank) {
+  return infektStart(INFEKT_NAMES, d, "", bank);
+}
+
+bool jobs::infektBackup(int d) {
+  return infektStart(INFEKT_BACKUP, d);
+}
+
+bool jobs::infektRestore(int d, const std::string& file) {
+  return infektStart(INFEKT_RESTORE, d, file);
+}
+
+bool jobs::infektLoad(int d, const std::string& file, int bank) {
+  return infektStart(INFEKT_LOAD, d, file, bank);
+}
+
+bool jobs::infektPlay(int d, const std::string& file, int k) {
+  return infektStart(INFEKT_PLAY, d, file, k);
+}
+
+bool jobs::infektSave(int d) {
+  return infektStart(INFEKT_SAVE, d);
 }
 
 std::string jobs::status() {

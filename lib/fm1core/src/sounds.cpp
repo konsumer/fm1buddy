@@ -670,10 +670,13 @@ void sounds::probe(int d, Speaks& out) {
   }
 
   int infektVersion;  // InfeKt's page's hello
-  if (!out.stockVoice && !out.felucca && !infekt::info(d, infektVersion, 1)) {
+  infekt::Layout layout;
+  if (!out.stockVoice && !out.felucca && !infekt::info(d, infektVersion, &layout, 1)) {
     out.infekt = true;
+    out.infektBanks = (uint8_t)layout.banks;
+    out.infektReadOnly = (int8_t)layout.readOnly;
     out.proto = (uint8_t)std::min(infektVersion, 255);
-    snprintf(out.version, sizeof out.version, "InfeKt, protocol %d", infektVersion);
+    snprintf(out.version, sizeof out.version, "InfeKt%s, protocol %d", layout.readOnly >= 0 ? " Elite" : "", infektVersion);
     hal::log("sounds: %d: InfeKt, protocol %d", d, infektVersion);
     return;
   }

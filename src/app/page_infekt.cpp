@@ -110,7 +110,7 @@ static void jobEnded() {
   } else if (k == jobs::INFEKT_SAVE) {
     msg = "Saved as " INFEKT_DIR "/" + jobs::saved + ".";
   } else if (k == jobs::INFEKT_RESTORE || k == jobs::INFEKT_LOAD) {
-    msg = "Loaded." + firstSaved();
+    msg = "Loaded." + firstSaved() + (jobs::note.empty() ? "" : " " + devText(jobs::note));
   } else if (k == jobs::INFEKT_PLAY) {
     msg = devText("It's on the FM-1: play it. The FM-1's SAVE keeps it.");
   }
@@ -188,7 +188,7 @@ void ui::infektPage(lv_obj_t* page) {
     return;
   }
   label(body, s->version, &lv_font_montserrat_14, t.text);
-  lv_obj_t* b = button(body, LV_SYMBOL_LIST "  Banks on the FM-1", [](lv_event_t*) {
+  lv_obj_t* b = button(body, (LV_SYMBOL_LIST "  " + devText("Banks on the FM-1")).c_str(), [](lv_event_t*) {
     first = 0;
     go(banksPage);
   });
@@ -215,8 +215,29 @@ void ui::infektPage(lv_obj_t* page) {
 }
 
 // -------------------------------------------------------------------------------------------- banks ---
+// the device's banks (from its hello: the SMK-37 Elite has A-D, B its factory bank)
+static infekt::Layout layout() {
+  infekt::Layout L;
+  if (const sounds::Speaks* s = soundsSpeaks()) {
+    L.banks = s->infektBanks ? s->infektBanks : INFEKT_BANKS;
+    L.readOnly = s->infektReadOnly;
+  }
+  return L;
+}
+
+// the next bank that way (only those it can write, to load into one)
+static void stepBank(int way, bool writable) {
+  infekt::Layout L = layout();
+  for (int k = 0; k < L.banks; k++) {
+    bank = (bank + way + L.banks) % L.banks;
+    if (!writable || L.writable(bank)) {
+      return;
+    }
+  }
+}
+
 static void turnBank(lv_event_t* e) {
-  bank = (bank + (by(e) > 0 ? 1 : -1) + INFEKT_BANKS) % INFEKT_BANKS;
+  stepBank(by(e) > 0 ? 1 : -1, shown == filePage);
   first = 0;
   go(shown);
 }
@@ -228,12 +249,16 @@ static void turnPage(lv_event_t* e) {
 
 static void banksPage(lv_obj_t* page) {
   const Theme& t = theme();
-  lv_obj_t* body = begin(page, "Banks on the FM-1", banksPage, infektPage);
+  lv_obj_t* body = begin(page, devText("Banks on the FM-1").c_str(), banksPage, infektPage);
   if (!device(body)) {
     return;
   }
   char text[32];
-  snprintf(text, sizeof text, "Bank %c", infektfmt::letter(bank));
+  infekt::Layout L = layout();
+  if (bank >= L.banks) {
+    bank = 0;
+  }
+  snprintf(text, sizeof text, bank == L.readOnly ? "Bank %c (factory)" : "Bank %c", infektfmt::letter(bank));
   stepper(body, text, turnBank, 1);
   progressBox(body);
   if (!listed || listed != mount() || jobs::bankOf != bank) {
@@ -300,20 +325,33 @@ static void filePage(lv_obj_t* page) {
     bool isBackup = infektfmt::backup(f, banks, why);
     if (device(body)) {
       if (isBackup) {
-        lv_obj_t* r = button(body, LV_SYMBOL_UPLOAD "  Restore to FM-1", [](lv_event_t* e) {
+        lv_obj_t* r = button(body, (LV_SYMBOL_UPLOAD "  " + devText("Restore to FM-1")).c_str(), [](lv_event_t* e) {
           if (sure(e, "Sure? It replaces those slots")) {
             started(jobs::infektRestore(soundsDev(), chosen));
           }
         });
         lv_obj_add_state(r, LV_STATE_CHECKED);
         progressBox(body);
-        wrapped(body,
-                devText("Each patch goes back into its slot: the FM-1's other slots stay as they are. What the FM-1 has "
-                        "is saved first, to go back to.")
-                    .c_str(),
-                t.dim);
+        std::string note =
+            "Each patch goes back into its slot: the FM-1's other slots stay as they are. What the FM-1 has is saved "
+            "first, to go back to.";
+        std::string out;
+        infekt::Layout L = layout();
+        for (int k = 0; k < INFEKT_BANKS; k++) {
+          if (!banks[k].empty() && !L.writable(k)) {
+            out += std::string(out.empty() ? "" : ", ") + infektfmt::letter(k);
+          }
+        }
+        if (!out.empty()) {
+          note += " Bank" + std::string(out.size() > 1 ? "s " : " ") + out + " left out: the FM-1 can't write " +
+                  (out.size() > 1 ? "them." : "it.");
+        }
+        wrapped(body, devText(note).c_str(), out.empty() ? t.dim : t.knob[1]);
       } else {
         char text[48];
+        if (!layout().writable(bank)) {
+          stepBank(1, true);
+        }
         snprintf(text, sizeof text, "Into bank %c", infektfmt::letter(bank));
         stepper(body, text, turnBank, 1);
         std::vector<int> where = infekt::slots(f);

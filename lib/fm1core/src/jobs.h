@@ -123,7 +123,7 @@ extern std::string saved;                   // VOICE: the file it went into; KEE
                                             // SHRUB_BACKUP, SHRUB_SAVE: the file; SHRUB_RESTORE: the bank saved first;
                                             // INFEKT_BACKUP, INFEKT_SAVE: the file; INFEKT_RESTORE, INFEKT_LOAD: the
                                             // backup made first ("" if its banks were empty)
-extern std::string note;                    // SHRUB_PLAY, SHRUB_KEEP: what to know about how it went ("": nothing)
+extern std::string note;                    // SHRUB_PLAY, SHRUB_KEEP, INFEKT_RESTORE: what to know about how it went ("": nothing)
 extern std::vector<shrub::Preset> presets;  // SHRUB_LIST: its presets, and which it plays
 extern int preset;
 extern std::vector<std::string> bankNames;  // INFEKT_NAMES: the bank's (bankOf), "" an empty slot

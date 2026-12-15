@@ -86,21 +86,27 @@ static bool ask(int d, const Bytes& msg, Match match, Bytes& args, uint32_t ms =
   return false;
 }
 
-const char* infekt::info(int d, int& version, int tries) {
+const char* infekt::info(int d, int& version, Layout* layout, int tries) {
   version = 0;
   Bytes a;
   for (int t = 0; t < tries; t++) {
     if (ask(d, message(HELLO), [](uint8_t c, const Bytes& a) { return c == R_HELLO && !a.empty(); }, a, 800)) {
       version = a[0];
+      if (layout) {
+        *layout = Layout();
+        if (a.size() >= 2 && a[1] == 4) {  // the SMK-37 Elite: A-D, B its factory bank (as its own page reads it)
+          layout->banks = 4, layout->readOnly = 1;
+        }
+      }
       return 0;
     }
   }
   return "The FM-1 didn't answer (is it running InfeKt?).";
 }
 
-static const char* check(int d) {
+static const char* check(int d, infekt::Layout* layout = 0) {
   int v;
-  if (const char* e = infekt::info(d, v)) {
+  if (const char* e = infekt::info(d, v, layout)) {
     return e;
   }
   return v < INFEKT_PROTOCOL ? "The FM-1's InfeKt is too old for this: update it (Firmware, the Hub has it)." : 0;
@@ -269,12 +275,17 @@ static const char* write(std::function<std::string(int)> name, const Bytes& data
 // ---------------------------------------------------------------------------------------------- jobs ---
 const char* infekt::backup(int d, std::string& saved, Progress p, const char* prefix) {
   saved.clear();
-  if (const char* e = check(d)) {
+  Layout L;
+  if (const char* e = check(d, &L)) {
     return e;
   }
   std::vector<std::string> list[INFEKT_BANKS];
   uint32_t total = 0, done = 0;
   for (int b = 0; b < INFEKT_BANKS; b++) {
+    if (!L.writable(b)) {  // (a factory bank: nothing of the user's, and it can't be restored)
+      list[b].assign(INFEKT_SLOTS, "");
+      continue;
+    }
     if (const char* e = names(d, b, list[b])) {
       return e;
     }
@@ -360,17 +371,38 @@ static const char* upload(int d, int b, const std::vector<std::pair<int, const P
   return err;
 }
 
-const char* infekt::restore(int d, const std::string& name, std::string& savedFirst, Progress p) {
+const char* infekt::restore(int d, const std::string& name, std::string& savedFirst, std::string& note, Progress p) {
   static std::string why;
+  note.clear();
   File f;
   std::vector<const Patch*> banks[INFEKT_BANKS];
   if (!read(name, f, why) || !infektfmt::backup(f, banks, why)) {
     return why.c_str();
   }
+  Layout L;
+  if (const char* e = check(d, &L)) {
+    return e;
+  }
+  uint32_t total = 0;
+  std::string skipped;
+  for (int b = 0; b < INFEKT_BANKS; b++) {
+    if (!banks[b].empty() && !L.writable(b)) {
+      skipped += std::string(skipped.empty() ? "" : ", ") + letter(b);
+      banks[b].clear();
+    }
+    total += (uint32_t)banks[b].size();
+  }
+  if (!total) {
+    return "None of its banks can be written on the FM-1.";
+  }
+  if (!skipped.empty()) {
+    note = "Bank" + std::string(skipped.size() > 1 ? "s " : " ") + skipped + " left out: the FM-1 can't write " +
+           (skipped.size() > 1 ? "them." : "it.");
+  }
   if (const char* e = backup(d, savedFirst, p, "before")) {
     return e;
   }
-  uint32_t done = 0, total = (uint32_t)f.patches.size();
+  uint32_t done = 0;
   for (int b = 0; b < INFEKT_BANKS; b++) {
     std::vector<std::pair<int, const Patch*>> todo;
     for (const Patch* pt : banks[b]) {
@@ -392,8 +424,12 @@ const char* infekt::load(int d, const std::string& name, int bank, std::string& 
   if (!read(name, f, why)) {
     return why.c_str();
   }
-  if (bank < 0 || bank >= INFEKT_BANKS) {
-    return "There's no such bank.";
+  Layout L;
+  if (const char* e = check(d, &L)) {
+    return e;
+  }
+  if (!L.writable(bank)) {
+    return bank == L.readOnly ? "That's the factory bank: it can't be written." : "The FM-1 has no such bank.";
   }
   if (const char* e = backup(d, savedFirst, p, "before")) {
     return e;

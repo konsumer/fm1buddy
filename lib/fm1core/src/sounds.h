@@ -37,8 +37,10 @@ struct Speaks {
     char name[9];
   } slot[4];
   bool shrub;   // it's SHRUB (shrub.h), its version and protocol in version and proto
-  bool infekt;  // it's InfeKt (infekt.h), its protocol in proto
-  bool share;   // it shares a block (a foma firmware: fomajam's song)
+  bool infekt;  // it's InfeKt (infekt.h), its protocol in proto, its banks in infektBanks
+  uint8_t infektBanks;
+  int8_t infektReadOnly;  // the bank it can't write (-1: none)
+  bool share;             // it shares a block (a foma firmware: fomajam's song)
   uint32_t shareSize;
   char app[17], appVersion[9];  // the firmware that shares ("FOMAJAM", "0.1")
 };

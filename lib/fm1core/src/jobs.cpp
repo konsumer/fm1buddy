@@ -1533,6 +1533,7 @@ static void infektJob(void*) {
   step = WORKING;
   const char* e = 0;
   saved.clear();
+  note.clear();
   if (kind == INFEKT_NAMES) {
     doing = "Reading its bank";
     bankNames.clear();
@@ -1543,7 +1544,7 @@ static void infektJob(void*) {
     e = infekt::backup(device, saved, progress);
   } else if (kind == INFEKT_RESTORE) {
     doing = "Saving its banks, then loading";
-    e = infekt::restore(device, infektFile, saved, progress);
+    e = infekt::restore(device, infektFile, saved, note, progress);
   } else if (kind == INFEKT_LOAD) {
     doing = "Saving its banks, then loading";
     e = infekt::load(device, infektFile, infektArg, saved, progress);

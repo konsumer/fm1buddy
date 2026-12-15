@@ -889,8 +889,8 @@ static bool shrubAnswer(const uint8_t* b, uint32_t n) {
 
 // ------------------------------------------------------------------------------------------- InfeKt ---
 // InfeKt's bank protocol (infekt.h), as much as fm1buddy uses: six banks of 128 patches (a few filled, one with an
-// extension), the sound it plays, an upload into a bank, a patch out, a bank's names. With faults, it now and then
-// loses a reply
+// extension), the sound it plays, an upload into a bank, a patch out, a bank's names. With --smk it's the SMK-37
+// Elite's port: banks A-D, B its factory bank (read, never written). With faults, it now and then loses a reply
 static struct {
   bool on = false;
   std::vector<uint8_t> slots[INFEKT_BANKS][INFEKT_SLOTS], exts[INFEKT_BANKS][INFEKT_SLOTS], edit, editExt;
@@ -918,6 +918,15 @@ static void infektInit() {
   ik.exts[1][3] = {0, 0, 100, 64, 0, 0, 0, 57, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5};
   ik.exts[1][3][0] = 90;  // (the shimmer on)
   ik.edit = infektPatch("SIM LEAD", 7);
+  if (f.smk) {
+    for (int k = 0; k < INFEKT_SLOTS; k++) {
+      ik.slots[1][k] = infektPatch("FACTORY " + std::to_string(k + 1), 90 + k);
+    }
+  }
+}
+
+static int infektBanks() {
+  return f.smk ? 4 : INFEKT_BANKS;
 }
 
 static void infektSay(uint8_t cmd, std::vector<uint8_t> args) {
@@ -945,9 +954,10 @@ static bool infektAnswer(const uint8_t* b, uint32_t n) {
     std::vector<uint8_t> a(b + 5, b + n - 1);
     a.resize(std::max<size_t>(a.size(), 4));
     if (cmd == 0x01) {
-      infektSay(0x41, {4});
+      infektSay(0x41, f.smk ? std::vector<uint8_t>{4, 4} : std::vector<uint8_t>{4});
     } else if (cmd == 0x02) {
-      if (a[0] >= INFEKT_BANKS) {
+      if (a[0] >= infektBanks() || (f.smk && a[0] == 1)) {
+        hal::log("fake infekt: bank %c can't be armed", 'A' + a[0]);
         infektSay(0x42, {0x7F, 2});
       } else {
         ik.armed = a[0], ik.got = ik.saved = 0;
@@ -967,7 +977,7 @@ static bool infektAnswer(const uint8_t* b, uint32_t n) {
       uint8_t st = 0, bb = (uint8_t)(1 + bk), pp = (uint8_t)sl;
       if (bk == INFEKT_EDIT) {
         d = &ik.edit, x = &ik.editExt, bb = 0, pp = 0x40;
-      } else if (bk >= INFEKT_BANKS || sl >= INFEKT_SLOTS) {
+      } else if (bk >= infektBanks() || sl >= INFEKT_SLOTS) {
         st = 2;
       } else if (ik.slots[bk][sl].empty()) {
         st = 1;
@@ -984,8 +994,8 @@ static bool infektAnswer(const uint8_t* b, uint32_t n) {
     } else if (cmd == 0x07) {
       int bk = a[0];
       for (int part = 0; part < 4; part++) {
-        std::vector<uint8_t> r = {(uint8_t)bk, (uint8_t)part, (uint8_t)(bk < INFEKT_BANKS ? 0 : 2)};
-        if (bk >= INFEKT_BANKS) {
+        std::vector<uint8_t> r = {(uint8_t)bk, (uint8_t)part, (uint8_t)(bk < infektBanks() ? 0 : 2)};
+        if (bk >= infektBanks()) {
           infektSay(0x54, r);
           break;
         }

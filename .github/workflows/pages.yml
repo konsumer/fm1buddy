@@ -71,8 +71,8 @@ jobs:
             rm -f site/fw/*
             echo "no release with firmware yet: the page says so"
           fi
-      - name: the case's OpenSCAD file (the page makes the case's STLs from it, casemaker.js)
-        run: mkdir -p site/fw && cp case/fm1buddy-case.scad site/fw/
+      - name: the case's and the stand's OpenSCAD files (the page makes their STLs from them, casemaker.js, standmaker.js)
+        run: mkdir -p site/fw && cp case/fm1buddy-case.scad case/fm1buddy-stand.scad site/fw/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

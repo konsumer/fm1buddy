@@ -59,6 +59,7 @@ S3_GLASS = pick([8.4, 69.2], [9.25, 83], [8.82, 94.57]);     // the glass along 
 // the window: the visible area, 1 more along x and 0.6 across (2.8": 58.05 x 43.6 at x 17 .. 75; 3.5": 74.44 x 49.96
 // at x 16.16; 4": 83.82 x 55.98 at x 17.07)
 S3_WIN = pick([[16.0, 2.6], [76.0, 47.4]], [[15.16, 1.67], [91.6, 52.83]], [[16.07, 1.93], [101.89, 59.11]]);
+S3_SD_NEAR = pick(false, true, false);
 S3_USB = [S3.y / 2, 3.2];                                    // its USB-C: y of the middle, height under the board
 S3_BTN_ = pick(                                               // BOOT, RESET
   [[3.26, 36.57], [3.26, 13.44]],
@@ -67,7 +68,6 @@ S3_BTN_ = pick(                                               // BOOT, RESET
 S3_BTN = [for (b = S3_BTN_) sy(b)];
 S3_SD = pick(50.97, 70.28, 83.26);                           // the card goes in through the y = S3.y edge, here
 S3_LED_ = pick([44.6, 17.6], [55, 6.5], [73.3, 31.4]);
-S3_SD_NEAR = pick(false, true, false);
 function sy(p) = S3_SD_NEAR ? [p.x, S3.y - p.y] : p;         // y, from the edge away from the card, to the box's
 S3_LED = sy(S3_LED_);
 BAT_MAX = pick([72, 53], [88, 57], [98, 64]);                // the most room for a battery: between the posts, wall to wall

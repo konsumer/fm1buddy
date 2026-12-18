@@ -4,7 +4,9 @@
 // OpenSCAD and three.js load once the case is on screen
 
 const OPENSCAD = 'https://cdn.jsdelivr.net/npm/openscad-wasm-prebuilt@1.2.0/dist/openscad.js'
-const SCAD = ['fw/fm1buddy-case.scad', 'https://raw.githubusercontent.com/konsumer/fm1buddy/main/case/fm1buddy-case.scad']
+// (the stand's file includes the case's: both are next to each other, in fw/ or in case/ on GitHub)
+const CASE = 'fm1buddy-case.scad'
+const SCAD = (name) => [`fw/${name}`, `https://raw.githubusercontent.com/konsumer/fm1buddy/main/case/${name}`]
 const ROOM = [2, 2, 0.5] // added to the cell's size, for its tolerance and its wires
 
 // the boards the case is made for (the case's board), and the most room there is under each (the case's BAT_MAX)
@@ -32,7 +34,8 @@ const PIECES = [
   { part: 'view_battery', color: 0xb8bcc4, battery: true }
 ]
 
-let openscad, scadText
+let openscad
+const scadTexts = {}
 let setBoard = () => {}
 
 // the case for a board (s3, s3-35, s3-4): the installer's switch picks it here too
@@ -40,30 +43,33 @@ export function pickCase(id) {
   setBoard(id)
 }
 
-async function scad() {
-  if (!scadText) {
-    for (const u of SCAD) {
+async function scad(name) {
+  if (!scadTexts[name]) {
+    for (const u of SCAD(name)) {
       const r = await fetch(u).catch(() => null)
       if (r && r.ok) {
-        scadText = await r.text()
+        scadTexts[name] = await r.text()
         break
       }
     }
-    if (!scadText) {
-      throw new Error("couldn't get the case's OpenSCAD file")
+    if (!scadTexts[name]) {
+      throw new Error(`couldn't get ${name}`)
     }
   }
-  return scadText
+  return scadTexts[name]
 }
 
-// one part as an STL. A new OpenSCAD each time: its main runs once (a new one starts in a moment)
-async function render(defines) {
+// one part as an STL, from the case's file (or another next to it, that includes it). A new OpenSCAD each time: its
+// main runs once (a new one starts in a moment)
+export async function render(defines, file = CASE) {
   openscad ||= await import(OPENSCAD)
   const log = []
   const o = await openscad.createOpenSCAD({ noInitialRun: true, print: (s) => log.push(s), printErr: (s) => log.push(s) })
   const m = o.getInstance()
-  m.FS.writeFile('/case.scad', await scad())
-  const args = ['/case.scad', '--backend=manifold', '--export-format=binstl', '-o', '/out.stl']
+  for (const name of new Set([CASE, file])) {
+    m.FS.writeFile(`/${name}`, await scad(name))
+  }
+  const args = [`/${file}`, '--backend=manifold', '--export-format=binstl', '-o', '/out.stl']
   for (const [k, v] of Object.entries(defines)) {
     args.push('-D', `${k}=${v}`)
   }
@@ -85,7 +91,7 @@ async function render(defines) {
 }
 
 // --------------------------------------------------------------------------------------------- the view ---
-async function viewer(canvas) {
+export async function viewer(canvas) {
   const THREE = await import('three')
   const { OrbitControls } = await import('three/addons/controls/OrbitControls.js')
   const { STLLoader } = await import('three/addons/loaders/STLLoader.js')

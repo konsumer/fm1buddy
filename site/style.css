@@ -198,6 +198,11 @@ h2 {
   color: var(--accent-fg);
 }
 
+.board-switch[hidden],
+.maker-size[hidden] {
+  display: none;
+}
+
 .board-switch button[aria-disabled='true'] {
   opacity: 0.4;
   cursor: not-allowed;

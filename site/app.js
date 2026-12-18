@@ -3,6 +3,7 @@
 
 import { init as initMap } from './midimap.js'
 import { init as initMaker, pickCase } from './casemaker.js'
+import { init as initStand, pickStand } from './standmaker.js'
 
 const REPO = 'konsumer/fm1buddy'
 // The screens the firmware is made for: the page's switch picks one, and installs its .bin (a release from before a
@@ -97,11 +98,12 @@ function tab() {
 }
 
 // the board switch: the button that's picked shows its board's install button
-for (const b of $$('.board-switch button')) {
+for (const b of $$('.board-switch [data-board]')) {
   b.addEventListener('click', () => {
     if (!b.disabled) {
       pickBoard(b.dataset.board)
       pickCase(b.dataset.board)
+      pickStand(b.dataset.board)
     }
   })
 }
@@ -110,4 +112,5 @@ window.addEventListener('hashchange', tab)
 tab()
 initMap()
 initMaker()
+initStand()
 release()
